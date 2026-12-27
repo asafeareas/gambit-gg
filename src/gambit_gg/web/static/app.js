@@ -408,6 +408,7 @@ window.toggleMatchDetail = async function (btn, encodedUrl) {
   const gameUrl = decodeURIComponent(encodedUrl);
 
   if (!panel.classList.contains("hidden")) {
+    if (panel._replay) panel._replay.stopPlay();
     panel.classList.add("hidden");
     btn.innerHTML = ICONS.chevronDown(15);
     return;
@@ -415,54 +416,73 @@ window.toggleMatchDetail = async function (btn, encodedUrl) {
 
   panel.classList.remove("hidden");
   btn.innerHTML = ICONS.chevronUp(15);
-  panel.innerHTML = `<div style="color:var(--text-secondary);">Carregando análise dos lances...</div>`;
+  panel.innerHTML = `<div style="color:var(--text-secondary);">Carregando tabuleiro e lances...</div>`;
 
   const resp = await fetch(`/api/game/details?game_url=${encodedUrl}`);
   const data = await resp.json();
   const errors = data.errors || [];
+  const moves = data.moves || [];
 
-  if (!errors.length) {
-    panel.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <span style="color:var(--text-secondary);">Nenhum erro em cache para esta partida (ou ainda não avaliada pelo Stockfish).</span>
-        <a class="link-btn" href="${gameUrl}" target="_blank" rel="noopener">Abrir no Chess.com ${ICONS.external(12)}</a>
+  const headerHtml = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+      <strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.03em;color:var(--text-cream);">Replay Interativo da Partida</strong>
+      <a class="link-btn" href="${gameUrl}" target="_blank" rel="noopener">Abrir no Chess.com ${ICONS.external(12)}</a>
+    </div>
+    <div class="replay-mount"></div>`;
+
+  let errorsHtml = "";
+  if (errors.length) {
+    const rows = errors
+      .map((e) => {
+        const badgeCls =
+          e.error_type === "blunder" ? "tag-danger" : e.error_type === "mistake" ? "tag-warn" : "tag-info";
+        const label =
+          e.error_type === "blunder" ? "Blunder" : e.error_type === "mistake" ? "Erro" : "Imprecisão";
+        const pawnsLost = (e.cp_loss / 100).toFixed(1);
+        return `
+          <tr class="error-row-clickable" data-jump-ply="${e.ply}" title="Clique para ver este lance no tabuleiro">
+            <td><span class="tag ${badgeCls}">${label}</span></td>
+            <td class="mono"><strong>${e.move_number}</strong></td>
+            <td>${PHASE_PT[e.game_phase] || e.game_phase}</td>
+            <td><code>${e.played_move}</code></td>
+            <td><code style="color:#a9de72;">${e.stockfish_best || "--"}</code></td>
+            <td class="mono">-${pawnsLost} (${e.cp_loss} cp)</td>
+            <td class="mono">${e.clock_sec != null ? e.clock_sec + "s" : "--"}</td>
+          </tr>`;
+      })
+      .join("");
+
+    errorsHtml = `
+      <div style="margin-top:4px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:6px;">
+          Lances críticos (clique na linha para saltar no tabuleiro)
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Tipo</th><th>Lance</th><th>Fase</th><th>Jogado</th><th>Melhor (SF)</th><th>Impacto</th><th>Relógio</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
       </div>`;
-    return;
+  } else {
+    errorsHtml = `<div style="color:var(--text-muted);font-size:11.5px;">Sem avaliação Stockfish em cache para esta partida — você ainda pode navegar por todos os lances no tabuleiro acima.</div>`;
   }
 
-  const rows = errors
-    .map((e) => {
-      const badgeCls =
-        e.error_type === "blunder" ? "tag-danger" : e.error_type === "mistake" ? "tag-warn" : "tag-info";
-      const label =
-        e.error_type === "blunder" ? "Blunder" : e.error_type === "mistake" ? "Erro" : "Imprecisão";
-      const pawnsLost = (e.cp_loss / 100).toFixed(1);
-      return `
-        <tr>
-          <td><span class="tag ${badgeCls}">${label}</span></td>
-          <td class="mono"><strong>${e.move_number}</strong></td>
-          <td>${PHASE_PT[e.game_phase] || e.game_phase}</td>
-          <td><code>${e.played_move}</code></td>
-          <td><code style="color:#a9de72;">${e.stockfish_best || "--"}</code></td>
-          <td class="mono">-${pawnsLost} (${e.cp_loss} cp)</td>
-          <td class="mono">${e.clock_sec != null ? e.clock_sec + "s" : "--"}</td>
-        </tr>`;
-    })
-    .join("");
+  panel.innerHTML = headerHtml + errorsHtml;
 
-  panel.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.03em;color:var(--text-cream);">Lances críticos (Stockfish)</strong>
-      <a class="link-btn" href="${gameUrl}" target="_blank" rel="noopener">Revisar no Chess.com ${ICONS.external(12)}</a>
-    </div>
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Tipo</th><th>Lance</th><th>Fase</th><th>Jogado</th><th>Melhor (SF)</th><th>Impacto</th><th>Relógio</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>`;
+  if (moves.length && window.ChessReplay) {
+    const replay = new window.ChessReplay(panel.querySelector(".replay-mount"), data);
+    panel._replay = replay;
+
+    panel.querySelectorAll("[data-jump-ply]").forEach((row) => {
+      row.addEventListener("click", () => {
+        replay.stopPlay();
+        replay.goToPly(Number(row.dataset.jumpPly));
+      });
+    });
+  }
 };
 
 function renderXrayTab(data) {

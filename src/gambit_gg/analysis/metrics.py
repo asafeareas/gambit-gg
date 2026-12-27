@@ -327,6 +327,100 @@ def get_recent_matches(
     ).df()
 
 
+def get_game_replay(
+    conn: duckdb.DuckDBPyConnection,
+    game_url: str,
+) -> dict[str, Any]:
+    """Return full move-by-move timeline (with FENs and Stockfish evals) for board replay."""
+    import chess
+
+    game_row = conn.execute(
+        "SELECT player_color FROM games WHERE game_url = ?",
+        [game_url],
+    ).fetchone()
+    player_color = str(game_row[0]) if game_row else "white"
+
+    rows = conn.execute(
+        """
+        SELECT
+            m.ply,
+            m.move_number,
+            m.side,
+            m.is_player_move,
+            m.san,
+            m.uci,
+            m.fen_before,
+            ROUND(m.clock_seconds, 1) AS clock_sec,
+            e.eval_before_cp,
+            e.eval_after_cp,
+            e.cp_loss,
+            e.best_move_uci,
+            e.game_phase,
+            e.error_type
+        FROM moves m
+        LEFT JOIN move_evaluations e
+            ON m.game_url = e.game_url AND m.ply = e.ply
+        WHERE m.game_url = ?
+        ORDER BY m.ply ASC
+        """,
+        [game_url],
+    ).fetchall()
+
+    moves: list[dict[str, Any]] = []
+    total = len(rows)
+    for idx, row in enumerate(rows):
+        (
+            ply,
+            move_number,
+            side,
+            is_player_move,
+            san,
+            uci,
+            fen_before,
+            clock_sec,
+            eval_before_cp,
+            eval_after_cp,
+            cp_loss,
+            best_move_uci,
+            game_phase,
+            error_type,
+        ) = row
+
+        if idx + 1 < total:
+            fen_after = rows[idx + 1][6]
+        else:
+            board = chess.Board(fen_before)
+            board.push(chess.Move.from_uci(uci))
+            fen_after = board.fen()
+
+        moves.append(
+            {
+                "ply": int(ply),
+                "move_number": int(move_number),
+                "side": side,
+                "is_player_move": bool(is_player_move),
+                "san": san,
+                "uci": uci,
+                "fen_before": fen_before,
+                "fen_after": fen_after,
+                "clock_sec": float(clock_sec) if clock_sec is not None else None,
+                "eval_before_cp": int(eval_before_cp) if eval_before_cp is not None else None,
+                "eval_after_cp": int(eval_after_cp) if eval_after_cp is not None else None,
+                "cp_loss": int(cp_loss) if cp_loss is not None else None,
+                "best_move_uci": best_move_uci,
+                "game_phase": game_phase,
+                "error_type": error_type,
+            }
+        )
+
+    return {
+        "game_url": game_url,
+        "player_color": player_color,
+        "initial_fen": chess.STARTING_FEN,
+        "moves": moves,
+    }
+
+
 def get_game_error_details(
     conn: duckdb.DuckDBPyConnection,
     game_url: str,

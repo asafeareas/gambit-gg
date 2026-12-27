@@ -14,6 +14,7 @@ from gambit_gg.analysis.metrics import (
     get_activity_heatmap,
     get_blunder_anatomy,
     get_game_error_details,
+    get_game_replay,
     get_opening_performance,
     get_phase_error_summary,
     get_rating_by_time_class,
@@ -178,8 +179,12 @@ def get_player_dashboard(
 def get_game_details(game_url: str = Query(...)) -> dict[str, Any]:
     with GambitStore(DUCKDB_PATH) as store:
         details_df = get_game_error_details(store.conn, game_url)
+        replay = get_game_replay(store.conn, game_url)
     return {
         "game_url": game_url,
+        "player_color": replay["player_color"],
+        "initial_fen": replay["initial_fen"],
+        "moves": replay["moves"],
         "errors": _df_to_records(details_df),
     }
 
