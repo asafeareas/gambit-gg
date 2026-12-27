@@ -65,8 +65,9 @@ python -m gambit_gg.ingestion.pipeline seu_usuario --max-games 100
 # 5. Avalie suas partidas com Stockfish local
 python -m gambit_gg.analysis.stockfish_eval seu_usuario --max-games 25 --depth 10
 
-# 6. Rode o dashboard interativo estilo OP.GG
-streamlit run src/gambit_gg/app/dashboard.py
+# 6. Rode a interface web estilo OP.GG (FastAPI + UI customizada)
+uvicorn gambit_gg.web.server:app --reload
+# Abra http://127.0.0.1:8000 no navegador
 ```
 
 ## Roadmap do MVP
@@ -75,4 +76,4 @@ streamlit run src/gambit_gg/app/dashboard.py
 - [x] Motor de análise com Stockfish (fases do jogo, centipawn loss e apuro de tempo)
 - [x] Métricas de abertura e detector de *tilt*
 - [x] Modelos de ML (clustering de erros KMeans + LightGBM com SHAP)
-- [x] Dashboard interativo estilo OP.GG em Streamlit
+- [x] Interface web customizada inspirada no OP.GG (FastAPI + HTML/CSS/Chart.js)

@@ -204,3 +204,151 @@ def get_worst_blunders(
         """,
         [username.lower(), limit],
     ).df()
+
+
+def get_rating_by_time_class(
+    conn: duckdb.DuckDBPyConnection,
+    username: str,
+) -> pd.DataFrame:
+    """Return latest rating, peak rating, and W/D/L breakdown per time class."""
+    return conn.execute(
+        """
+        WITH ranked AS (
+            SELECT
+                time_class,
+                player_rating,
+                result,
+                ROW_NUMBER() OVER (PARTITION BY time_class ORDER BY played_at DESC) AS rn
+            FROM games
+            WHERE username = ?
+        )
+        SELECT
+            time_class,
+            MAX(CASE WHEN rn = 1 THEN player_rating END) AS current_rating,
+            MAX(player_rating) AS peak_rating,
+            COUNT(*) AS games,
+            SUM(CASE WHEN result = 'win' THEN 1 ELSE 0 END) AS wins,
+            SUM(CASE WHEN result = 'draw' THEN 1 ELSE 0 END) AS draws,
+            SUM(CASE WHEN result = 'loss' THEN 1 ELSE 0 END) AS losses,
+            ROUND(100.0 * AVG(CASE WHEN result = 'win' THEN 1.0 ELSE 0.0 END), 1) AS winrate_pct
+        FROM ranked
+        GROUP BY time_class
+        ORDER BY games DESC
+        """,
+        [username.lower()],
+    ).df()
+
+
+def get_activity_heatmap(
+    conn: duckdb.DuckDBPyConnection,
+    username: str,
+) -> list[dict[str, Any]]:
+    """Return 24-hour activity count and winrate for OP.GG-style AM/PM heatmap."""
+    rows = conn.execute(
+        """
+        SELECT
+            EXTRACT(HOUR FROM played_at)::INTEGER AS hour,
+            COUNT(*) AS games,
+            ROUND(100.0 * AVG(CASE WHEN result = 'win' THEN 1.0 ELSE 0.0 END), 1) AS winrate_pct
+        FROM games
+        WHERE username = ? AND played_at IS NOT NULL
+        GROUP BY hour
+        """,
+        [username.lower()],
+    ).fetchall()
+    by_hour = {int(h): {"games": int(g), "winrate_pct": float(w or 0.0)} for h, g, w in rows}
+    return [
+        {
+            "hour": h,
+            "games": by_hour.get(h, {}).get("games", 0),
+            "winrate_pct": by_hour.get(h, {}).get("winrate_pct", 0.0),
+        }
+        for h in range(24)
+    ]
+
+
+def get_recent_matches(
+    conn: duckdb.DuckDBPyConnection,
+    username: str,
+    limit: int = 30,
+) -> pd.DataFrame:
+    """Return recent matches enriched with Stockfish evaluation and clock metrics."""
+    return conn.execute(
+        """
+        WITH eval_agg AS (
+            SELECT
+                game_url,
+                COUNT(*) AS evaluated_moves,
+                ROUND(AVG(cp_loss), 1) AS avg_cp_loss,
+                SUM(CASE WHEN error_type = 'blunder' THEN 1 ELSE 0 END) AS blunders,
+                SUM(CASE WHEN error_type = 'mistake' THEN 1 ELSE 0 END) AS mistakes,
+                SUM(CASE WHEN error_type = 'inaccuracy' THEN 1 ELSE 0 END) AS inaccuracies
+            FROM move_evaluations
+            GROUP BY game_url
+        ),
+        clock_agg AS (
+            SELECT
+                game_url,
+                MIN(clock_seconds) AS min_clock_sec,
+                ROUND(AVG(time_spent_seconds), 1) AS avg_move_sec
+            FROM moves
+            WHERE is_player_move = TRUE
+            GROUP BY game_url
+        )
+        SELECT
+            g.game_url,
+            g.played_at,
+            g.time_class,
+            g.time_control,
+            g.player_color,
+            g.player_rating,
+            g.opponent_username,
+            g.opponent_rating,
+            g.result,
+            g.termination,
+            g.eco_code,
+            g.opening_name,
+            g.num_plies,
+            COALESCE(e.evaluated_moves, 0) AS evaluated_moves,
+            e.avg_cp_loss,
+            COALESCE(e.blunders, 0) AS blunders,
+            COALESCE(e.mistakes, 0) AS mistakes,
+            COALESCE(e.inaccuracies, 0) AS inaccuracies,
+            c.min_clock_sec,
+            c.avg_move_sec
+        FROM games g
+        LEFT JOIN eval_agg e ON g.game_url = e.game_url
+        LEFT JOIN clock_agg c ON g.game_url = c.game_url
+        WHERE g.username = ?
+        ORDER BY g.played_at DESC
+        LIMIT ?
+        """,
+        [username.lower(), limit],
+    ).df()
+
+
+def get_game_error_details(
+    conn: duckdb.DuckDBPyConnection,
+    game_url: str,
+) -> pd.DataFrame:
+    """Return key mistakes and blunders for a single game (for expandable match cards)."""
+    return conn.execute(
+        """
+        SELECT
+            m.move_number,
+            m.ply,
+            m.san AS played_move,
+            e.best_move_uci AS stockfish_best,
+            e.eval_before_cp,
+            e.eval_after_cp,
+            e.cp_loss,
+            e.game_phase,
+            e.error_type,
+            ROUND(m.clock_seconds, 1) AS clock_sec
+        FROM move_evaluations e
+        JOIN moves m ON e.game_url = m.game_url AND e.ply = m.ply
+        WHERE e.game_url = ? AND e.error_type IN ('blunder', 'mistake', 'inaccuracy')
+        ORDER BY m.ply ASC
+        """,
+        [game_url],
+    ).df()
