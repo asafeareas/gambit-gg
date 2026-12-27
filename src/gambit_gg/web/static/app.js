@@ -152,7 +152,7 @@ function renderPhaseSidebar(phases) {
   container.innerHTML = phases
     .map((p) => {
       const solidity = Math.max(0, Math.min(100, Math.round(100 - p.blunder_rate_pct * 3)));
-      const color = p.blunder_rate_pct >= 15 ? "#e84057" : p.blunder_rate_pct >= 10 ? "#eb9c00" : "#18a66e";
+      const color = p.blunder_rate_pct >= 15 ? "#ca3431" : p.blunder_rate_pct >= 10 ? "#e5a93c" : "#81b64c";
       return `
         <div class="phase-bar-item">
           <div class="phase-bar-head">
@@ -174,8 +174,8 @@ function renderHeatmap(hours) {
   const buildRow = (label, slice) => {
     const cells = slice
       .map((h) => {
-        const intensity = h.games === 0 ? 0.08 : 0.25 + 0.75 * (h.games / maxGames);
-        const bg = h.games === 0 ? "#1c1c1f" : `rgba(83, 131, 232, ${intensity.toFixed(2)})`;
+        const intensity = h.games === 0 ? 0.08 : 0.22 + 0.78 * (h.games / maxGames);
+        const bg = h.games === 0 ? "#22201d" : `rgba(129, 182, 76, ${intensity.toFixed(2)})`;
         return `<div class="heatmap-cell" style="background:${bg};" title="${h.hour}h: ${h.games} partidas (${h.winrate_pct}% winrate)">${h.hour}</div>`;
       })
       .join("");
@@ -214,7 +214,7 @@ function renderRecentSummary(data) {
   document.getElementById("recentCountLabel").textContent = `${s.total_games} partidas`;
   document.getElementById("donutPct").textContent = `${wr}%`;
   document.getElementById("recentRecord").innerHTML =
-    `<span style="color:#6ea8fe">${s.wins}V</span> · <span style="color:#9e9eb1">${s.draws}E</span> · <span style="color:#ff6b81">${s.losses}D</span>`;
+    `<span style="color:#a9de72">${s.wins}V</span> · <span style="color:#b6b3ad">${s.draws}E</span> · <span style="color:#f58b88">${s.losses}D</span>`;
   document.getElementById("recentAvgRating").textContent = `Rating médio: ${s.avg_rating}`;
   document.getElementById("recentEvaluated").textContent =
     data.evaluated_moves_count > 0
@@ -228,7 +228,7 @@ function renderRecentSummary(data) {
       datasets: [
         {
           data: [s.wins, s.losses, s.draws],
-          backgroundColor: ["#5383e8", "#e84057", "#5e5e73"],
+          backgroundColor: ["#81b64c", "#ca3431", "#6b6862"],
           borderWidth: 0,
         },
       ],
@@ -454,7 +454,7 @@ function renderXrayTab(data) {
           {
             label: "Taxa de Blunder (%)",
             data: phases.map((p) => p.blunder_rate_pct),
-            backgroundColor: ["#5383e8", "#e84057", "#18a66e"],
+            backgroundColor: ["#e5a93c", "#ca3431", "#81b64c"],
             borderRadius: 6,
           },
         ],
@@ -462,8 +462,8 @@ function renderXrayTab(data) {
       options: {
         plugins: { legend: { display: false } },
         scales: {
-          y: { ticks: { color: "#9e9eb1" }, grid: { color: "#31313c" } },
-          x: { ticks: { color: "#f3f4f6" }, grid: { display: false } },
+          y: { ticks: { color: "#b6b3ad" }, grid: { color: "#3b3834" } },
+          x: { ticks: { color: "#eeeed2" }, grid: { display: false } },
         },
       },
     });
@@ -479,7 +479,7 @@ function renderXrayTab(data) {
           {
             label: "Blunders",
             data: anatomy.map((a) => a.count),
-            backgroundColor: "#e84057",
+            backgroundColor: "#ca3431",
             borderRadius: 6,
           },
         ],
@@ -487,8 +487,8 @@ function renderXrayTab(data) {
       options: {
         plugins: { legend: { display: false } },
         scales: {
-          y: { ticks: { color: "#9e9eb1" }, grid: { color: "#31313c" } },
-          x: { ticks: { color: "#f3f4f6" }, grid: { display: false } },
+          y: { ticks: { color: "#b6b3ad" }, grid: { color: "#3b3834" } },
+          x: { ticks: { color: "#eeeed2" }, grid: { display: false } },
         },
       },
     });
@@ -508,7 +508,7 @@ function renderXrayTab(data) {
           {
             label: "Impacto médio |SHAP|",
             data: topShap.map((s) => s.mean_abs_shap),
-            backgroundColor: "#5383e8",
+            backgroundColor: "#81b64c",
             borderRadius: 4,
           },
         ],
@@ -517,8 +517,8 @@ function renderXrayTab(data) {
         indexAxis: "y",
         plugins: { legend: { display: false } },
         scales: {
-          x: { ticks: { color: "#9e9eb1" }, grid: { color: "#31313c" } },
-          y: { ticks: { color: "#f3f4f6" }, grid: { display: false } },
+          x: { ticks: { color: "#b6b3ad" }, grid: { color: "#3b3834" } },
+          y: { ticks: { color: "#eeeed2" }, grid: { display: false } },
         },
       },
     });
@@ -533,7 +533,7 @@ function renderXrayTab(data) {
     ? clusters
         .map(
           (c) => `
-          <div style="background:#1c1c1f;border:1px solid var(--border-subtle);border-radius:6px;padding:10px 12px;margin-bottom:8px;">
+          <div style="background:var(--bg-inset);border:1px solid var(--border-subtle);border-radius:6px;padding:10px 12px;margin-bottom:8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <strong>${c.archetype}</strong>
               <span class="pill pill-danger">${c.errors_count} erros</span>
@@ -580,7 +580,7 @@ function renderOpeningsTab(data) {
             label: "Winrate (%)",
             data: tilt.map((t) => t.winrate_pct),
             backgroundColor: tilt.map((t) =>
-              t.previous_state.includes("Tilt") ? "#e84057" : "#5383e8"
+              t.previous_state.includes("Tilt") ? "#ca3431" : "#81b64c"
             ),
             borderRadius: 6,
           },
@@ -589,8 +589,8 @@ function renderOpeningsTab(data) {
       options: {
         plugins: { legend: { display: false } },
         scales: {
-          y: { max: 100, ticks: { color: "#9e9eb1" }, grid: { color: "#31313c" } },
-          x: { ticks: { color: "#f3f4f6" }, grid: { display: false } },
+          y: { max: 100, ticks: { color: "#b6b3ad" }, grid: { color: "#3b3834" } },
+          x: { ticks: { color: "#eeeed2" }, grid: { display: false } },
         },
       },
     });
@@ -599,19 +599,19 @@ function renderOpeningsTab(data) {
   const tt = data.time_stats || {};
   document.getElementById("timeStatsBox").innerHTML = `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-      <div style="background:#1c1c1f;padding:12px;border-radius:6px;">
+      <div style="background:var(--bg-inset);padding:12px;border-radius:6px;border:1px solid var(--border-subtle);">
         <div class="rank-sub">Tempo médio por lance</div>
         <div style="font-size:22px;font-weight:800;margin-top:4px;">${tt.avg_seconds_per_move || 0}s</div>
       </div>
-      <div style="background:#1c1c1f;padding:12px;border-radius:6px;">
+      <div style="background:var(--bg-inset);padding:12px;border-radius:6px;border:1px solid var(--border-subtle);">
         <div class="rank-sub">Jogos com apuro (&lt;30s)</div>
         <div style="font-size:22px;font-weight:800;margin-top:4px;">${tt.time_trouble_games || 0}</div>
       </div>
-      <div style="background:#1c1c1f;padding:12px;border-radius:6px;">
+      <div style="background:var(--bg-inset);padding:12px;border-radius:6px;border:1px solid var(--border-subtle);">
         <div class="rank-sub">Winrate em apuro</div>
         <div style="font-size:20px;font-weight:800;color:#fcd34d;margin-top:4px;">${tt.winrate_in_time_trouble != null ? tt.winrate_in_time_trouble + "%" : "--"}</div>
       </div>
-      <div style="background:#1c1c1f;padding:12px;border-radius:6px;">
+      <div style="background:var(--bg-inset);padding:12px;border-radius:6px;border:1px solid var(--border-subtle);">
         <div class="rank-sub">Winrate sem apuro</div>
         <div style="font-size:20px;font-weight:800;color:#4ade80;margin-top:4px;">${tt.winrate_without_time_trouble != null ? tt.winrate_without_time_trouble + "%" : "--"}</div>
       </div>

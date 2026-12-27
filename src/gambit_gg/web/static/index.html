@@ -8,29 +8,27 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
-  <!-- Global Top Bar -->
+  <!-- Unified Chess.com-style Top Bar -->
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/">
-        <span>♟️ gambit.gg</span>
-        <span class="brand-badge">BETA</span>
-      </a>
+      <div class="brand-group">
+        <a class="brand" href="/">
+          <span class="brand-mark">♞</span>
+          <span>gambit<span class="brand-dot">.gg</span></span>
+        </a>
+        <nav class="nav-links">
+          <div class="subnav-item active" data-tab="summary">Resumo</div>
+          <div class="subnav-item" data-tab="xray">Raio-X &amp; IA (SHAP)</div>
+          <div class="subnav-item" data-tab="openings">Aberturas &amp; Tilt</div>
+        </nav>
+      </div>
       <form id="searchForm" class="search-box">
         <span class="search-tag">CHESS.COM</span>
-        <input id="searchInput" type="text" placeholder="Digite seu usuário do Chess.com..." autocomplete="off" />
-        <button type="submit">.GG</button>
+        <input id="searchInput" type="text" placeholder="Buscar jogador no Chess.com..." autocomplete="off" />
+        <button type="submit">Buscar</button>
       </form>
     </div>
   </header>
-
-  <!-- Royal Blue Sub-Nav -->
-  <nav class="subnav">
-    <div class="subnav-inner">
-      <div class="subnav-item active" data-tab="summary">Resumo do Jogador</div>
-      <div class="subnav-item" data-tab="xray">Raio-X Stockfish &amp; IA (SHAP)</div>
-      <div class="subnav-item" data-tab="openings">Aberturas &amp; Detector de Tilt</div>
-    </div>
-  </nav>
 
   <!-- Hero Profile Header -->
   <section class="hero">
@@ -130,7 +128,7 @@
                   <div>
                     <div id="recentRecord" style="font-weight:800; font-size:15px;">--</div>
                     <div id="recentAvgRating" style="color:var(--text-secondary); font-size:12px;">Rating médio: --</div>
-                    <div id="recentEvaluated" style="color:#93c5fd; font-size:11px; margin-top:4px;">--</div>
+                    <div id="recentEvaluated" style="color:var(--chess-green); font-size:11px; margin-top:4px;">--</div>
                   </div>
                 </div>
 
