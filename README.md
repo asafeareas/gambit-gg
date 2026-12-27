@@ -59,13 +59,16 @@ pip install -e ".[dev]"
 # 3. Configure suas variáveis de ambiente
 copy .env.example .env
 
-# 4. Rode o dashboard inicial
+# 4. Sincronize suas partidas do Chess.com para o DuckDB local
+python -m gambit_gg.ingestion.pipeline seu_usuario --max-games 100
+
+# 5. Rode o dashboard inicial
 streamlit run src/gambit_gg/app/dashboard.py
 ```
 
 ## Roadmap do MVP
 - [x] Estrutura inicial do repositório e arquitetura
-- [ ] Pipeline de ingestão da API do Chess.com + cache em DuckDB
+- [x] Pipeline de ingestão da API do Chess.com + cache em DuckDB
 - [ ] Motor de análise com Stockfish (fases do jogo, centipawn loss e apuro de tempo)
 - [ ] Métricas de abertura e detector de *tilt*
 - [ ] Modelos de ML (clustering de erros + LightGBM com SHAP)
