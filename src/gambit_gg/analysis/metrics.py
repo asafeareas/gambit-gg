@@ -1,4 +1,4 @@
-"""SQL-backed OP.GG-style analytics on top of DuckDB games and moves tables."""
+"""SQL-backed OP.GG-style analytics on top of DuckDB games, moves, and evaluations."""
 
 from typing import Any
 
@@ -117,3 +117,90 @@ def get_time_trouble_summary(
         "winrate_in_time_trouble": float(row[3]) if row[3] is not None else None,
         "winrate_without_time_trouble": float(row[4]) if row[4] is not None else None,
     }
+
+
+def get_phase_error_summary(
+    conn: duckdb.DuckDBPyConnection,
+    username: str,
+) -> pd.DataFrame:
+    """Summarize centipawn loss and blunder rates across opening, middlegame, and endgame."""
+    return conn.execute(
+        """
+        SELECT
+            e.game_phase,
+            COUNT(*) AS evaluated_moves,
+            ROUND(AVG(e.cp_loss), 1) AS avg_cp_loss,
+            SUM(CASE WHEN e.error_type = 'blunder' THEN 1 ELSE 0 END) AS blunders,
+            SUM(CASE WHEN e.error_type = 'mistake' THEN 1 ELSE 0 END) AS mistakes,
+            SUM(CASE WHEN e.error_type = 'inaccuracy' THEN 1 ELSE 0 END) AS inaccuracies,
+            ROUND(100.0 * AVG(CASE WHEN e.error_type = 'blunder' THEN 1.0 ELSE 0.0 END), 1) AS blunder_rate_pct
+        FROM move_evaluations e
+        JOIN games g ON e.game_url = g.game_url
+        WHERE g.username = ?
+        GROUP BY e.game_phase
+        ORDER BY CASE e.game_phase
+            WHEN 'opening' THEN 1
+            WHEN 'middlegame' THEN 2
+            ELSE 3
+        END
+        """,
+        [username.lower()],
+    ).df()
+
+
+def get_blunder_anatomy(
+    conn: duckdb.DuckDBPyConnection,
+    username: str,
+    time_trouble_seconds: float = 30.0,
+) -> pd.DataFrame:
+    """Categorize blunders by primary context (time trouble, opening, middlegame, endgame)."""
+    return conn.execute(
+        """
+        SELECT
+            CASE
+                WHEN m.clock_seconds IS NOT NULL AND m.clock_seconds < ? THEN 'Apuro de Tempo (< 30s)'
+                WHEN e.game_phase = 'opening' THEN 'Erro de Abertura'
+                WHEN e.game_phase = 'endgame' THEN 'Erro no Final'
+                ELSE 'Falha Tática no Meio-jogo'
+            END AS blunder_category,
+            COUNT(*) AS count,
+            ROUND(AVG(e.cp_loss), 1) AS avg_cp_loss
+        FROM move_evaluations e
+        JOIN moves m ON e.game_url = m.game_url AND e.ply = m.ply
+        JOIN games g ON e.game_url = g.game_url
+        WHERE g.username = ? AND e.error_type = 'blunder'
+        GROUP BY blunder_category
+        ORDER BY count DESC
+        """,
+        [time_trouble_seconds, username.lower()],
+    ).df()
+
+
+def get_worst_blunders(
+    conn: duckdb.DuckDBPyConnection,
+    username: str,
+    limit: int = 10,
+) -> pd.DataFrame:
+    """Return the player's biggest blunders for direct study."""
+    return conn.execute(
+        """
+        SELECT
+            g.played_at,
+            g.opening_name,
+            g.player_color,
+            m.move_number,
+            m.san AS played_move,
+            e.best_move_uci AS stockfish_best,
+            e.cp_loss,
+            e.game_phase,
+            ROUND(m.clock_seconds, 1) AS clock_sec,
+            g.game_url
+        FROM move_evaluations e
+        JOIN moves m ON e.game_url = m.game_url AND e.ply = m.ply
+        JOIN games g ON e.game_url = g.game_url
+        WHERE g.username = ? AND e.error_type = 'blunder'
+        ORDER BY e.cp_loss DESC, g.played_at DESC
+        LIMIT ?
+        """,
+        [username.lower(), limit],
+    ).df()

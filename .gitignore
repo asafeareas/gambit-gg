@@ -25,6 +25,7 @@ data/processed/*
 *.pgn
 
 # Engines / Binaries
+bin/
 stockfish*
 *.exe
 

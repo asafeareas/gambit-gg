@@ -62,14 +62,17 @@ copy .env.example .env
 # 4. Sincronize suas partidas do Chess.com para o DuckDB local
 python -m gambit_gg.ingestion.pipeline seu_usuario --max-games 100
 
-# 5. Rode o dashboard inicial
+# 5. Avalie suas partidas com Stockfish local
+python -m gambit_gg.analysis.stockfish_eval seu_usuario --max-games 25 --depth 10
+
+# 6. Rode o dashboard interativo estilo OP.GG
 streamlit run src/gambit_gg/app/dashboard.py
 ```
 
 ## Roadmap do MVP
 - [x] Estrutura inicial do repositório e arquitetura
 - [x] Pipeline de ingestão da API do Chess.com + cache em DuckDB
-- [ ] Motor de análise com Stockfish (fases do jogo, centipawn loss e apuro de tempo)
-- [ ] Métricas de abertura e detector de *tilt*
-- [ ] Modelos de ML (clustering de erros + LightGBM com SHAP)
-- [ ] Dashboard interativo estilo OP.GG em Streamlit
+- [x] Motor de análise com Stockfish (fases do jogo, centipawn loss e apuro de tempo)
+- [x] Métricas de abertura e detector de *tilt*
+- [x] Modelos de ML (clustering de erros KMeans + LightGBM com SHAP)
+- [x] Dashboard interativo estilo OP.GG em Streamlit
