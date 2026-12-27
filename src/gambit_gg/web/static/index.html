@@ -3,28 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>gambit.gg — OP.GG para Chess.com</title>
+  <title>gambit.gg — Analytics para Chess.com</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
-  <!-- Unified Chess.com-style Top Bar -->
+  <!-- Unified Dark Top Bar -->
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand-group">
         <a class="brand" href="/">
-          <span class="brand-mark">♞</span>
+          <span id="brandIcon" class="brand-mark"></span>
           <span>gambit<span class="brand-dot">.gg</span></span>
         </a>
         <nav class="nav-links">
           <div class="subnav-item active" data-tab="summary">Resumo</div>
-          <div class="subnav-item" data-tab="xray">Raio-X &amp; IA (SHAP)</div>
+          <div class="subnav-item" data-tab="xray">Raio-X &amp; IA</div>
           <div class="subnav-item" data-tab="openings">Aberturas &amp; Tilt</div>
         </nav>
       </div>
       <form id="searchForm" class="search-box">
         <span class="search-tag">CHESS.COM</span>
-        <input id="searchInput" type="text" placeholder="Buscar jogador no Chess.com..." autocomplete="off" />
+        <input id="searchInput" type="text" placeholder="Buscar usuário no Chess.com..." autocomplete="off" />
         <button type="submit">Buscar</button>
       </form>
     </div>
@@ -36,7 +39,7 @@
       <div class="hero-top">
         <div class="profile-identity">
           <div class="avatar-wrap">
-            <span>♞</span>
+            <span id="heroCrest"></span>
             <span id="heroRating" class="avatar-rating">--</span>
           </div>
           <div>
@@ -50,8 +53,8 @@
         </div>
 
         <div class="hero-actions">
-          <button id="btnSync" class="btn btn-primary">↻ Atualizar Partidas</button>
-          <button id="btnEval" class="btn btn-secondary">⚡ Analisar com Stockfish</button>
+          <button id="btnSync" class="btn btn-primary"></button>
+          <button id="btnEval" class="btn btn-secondary"></button>
         </div>
       </div>
 
@@ -72,15 +75,15 @@
       </div>
     </div>
 
-    <!-- TAB 1: OP.GG SUMMARY -->
+    <!-- TAB 1: SUMMARY -->
     <section id="tab-summary" class="tab-panel">
       <div class="grid-2col">
-        <!-- LEFT SIDEBAR (332px) -->
+        <!-- LEFT SIDEBAR -->
         <aside>
           <div class="card">
             <div class="card-header">
               <span>Rating por Modalidade</span>
-              <span style="color:var(--text-muted); font-weight:500;">Chess.com</span>
+              <span class="card-header-meta">ELO</span>
             </div>
             <div id="ratingsSidebar" class="card-body"></div>
           </div>
@@ -88,15 +91,15 @@
           <div class="card">
             <div class="card-header">
               <span>Solidez por Fase do Jogo</span>
-              <span style="color:var(--text-muted); font-weight:500;">Stockfish</span>
+              <span class="card-header-meta">STOCKFISH</span>
             </div>
             <div id="phaseSidebar" class="card-body"></div>
           </div>
 
           <div class="card">
             <div class="card-header">
-              <span>Horários em que você joga</span>
-              <span style="color:var(--text-muted); font-weight:500;">24h</span>
+              <span>Horários de Atividade</span>
+              <span class="card-header-meta">24H</span>
             </div>
             <div id="heatmapSidebar" class="card-body"></div>
           </div>
@@ -104,19 +107,19 @@
           <div class="card">
             <div class="card-header">
               <span>Aberturas Mais Jogadas</span>
-              <span style="color:var(--text-muted); font-weight:500;">Top 7</span>
+              <span class="card-header-meta">TOP 7</span>
             </div>
             <div id="openingsSidebar" class="card-body"></div>
           </div>
         </aside>
 
-        <!-- RIGHT MAIN COLUMN (740px) -->
+        <!-- RIGHT MAIN COLUMN -->
         <div>
           <!-- Recent Games Summary Card -->
           <div class="card">
             <div class="card-header">
               <span>Resumo das Partidas Recentes</span>
-              <span id="recentCountLabel" style="color:var(--text-muted); font-weight:500;">--</span>
+              <span id="recentCountLabel" class="card-header-meta">--</span>
             </div>
             <div class="card-body">
               <div class="recent-grid">
@@ -126,22 +129,22 @@
                     <div id="donutPct" class="donut-center">--%</div>
                   </div>
                   <div>
-                    <div id="recentRecord" style="font-weight:800; font-size:15px;">--</div>
-                    <div id="recentAvgRating" style="color:var(--text-secondary); font-size:12px;">Rating médio: --</div>
-                    <div id="recentEvaluated" style="color:var(--chess-green); font-size:11px; margin-top:4px;">--</div>
+                    <div id="recentRecord" class="mono" style="font-weight:700; font-size:14px;">--</div>
+                    <div id="recentAvgRating" style="color:var(--text-secondary); font-size:12px; margin-top:2px;">Rating médio: --</div>
+                    <div id="recentEvaluated" class="mono" style="color:var(--chess-green); font-size:11px; margin-top:4px;">--</div>
                   </div>
                 </div>
 
                 <div id="recentTopOpenings"></div>
 
-                <div id="recentQuickStats" style="border-left:1px solid rgba(255,255,255,0.08); padding-left:12px;"></div>
+                <div id="recentQuickStats" style="border-left:1px solid var(--border-hairline); padding-left:12px;"></div>
               </div>
             </div>
           </div>
 
-          <!-- Coach Priorities Banner -->
+          <!-- Priorities Banner -->
           <div id="adviceBox" class="advice-box hidden">
-            <div class="advice-title">🎯 O que estudar agora (Prioridades do seu perfil)</div>
+            <div class="advice-title">Prioridades de Estudo</div>
             <ul id="adviceList" class="advice-list"></ul>
           </div>
 
@@ -152,7 +155,7 @@
               <button class="filter-pill" data-filter="rapid">Rapid</button>
               <button class="filter-pill" data-filter="blitz">Blitz</button>
               <button class="filter-pill" data-filter="bullet">Bullet</button>
-              <button class="filter-pill" data-filter="evaluated">⚡ Só com Stockfish</button>
+              <button class="filter-pill" data-filter="evaluated">Analisadas (SF)</button>
             </div>
             <input id="openingFilterInput" class="filter-search" type="text" placeholder="Filtrar abertura ou oponente..." />
           </div>
@@ -165,11 +168,11 @@
 
     <!-- TAB 2: X-RAY & ML -->
     <section id="tab-xray" class="tab-panel hidden">
-      <div class="advice-box" style="margin-bottom: 14px;">
-        <div class="advice-title">💡 Guia rápido (sem precisar ser expert em xadrez)</div>
-        <div style="color:#d1d5db; font-size:12px;">
-          <strong>Blunder:</strong> um erro grave que entrega grande vantagem (≥ 2 peões) ao adversário. &nbsp;|&nbsp;
-          <strong>SHAP (IA):</strong> mostra exatamente quais fatores da partida (relógio, vantagem material, fase do jogo) mais aumentam sua chance de errar.
+      <div class="advice-box" style="margin-bottom: 12px;">
+        <div class="advice-title">Referência Rápida das Métricas</div>
+        <div style="color:var(--text-secondary); font-size:12px;">
+          <strong style="color:var(--text-primary);">Blunder:</strong> erro grave que cede &ge; 2 peões (200 cp) de vantagem ao adversário. &nbsp;|&nbsp;
+          <strong style="color:var(--text-primary);">SHAP (LightGBM):</strong> quantifica quais variáveis da partida (avaliação prévia, relógio, material, fase) mais elevam sua chance de blunder.
         </div>
       </div>
 
@@ -179,7 +182,7 @@
           <div class="card-body"><canvas id="phaseChart" height="180"></canvas></div>
         </div>
         <div class="card">
-          <div class="card-header"><span>Onde acontecem seus Blunders</span></div>
+          <div class="card-header"><span>Distribuição dos Blunders</span></div>
           <div class="card-body"><canvas id="anatomyChart" height="180"></canvas></div>
         </div>
       </div>
@@ -187,8 +190,8 @@
       <div style="display:grid; grid-template-columns: 1.3fr 1fr; gap: 12px; margin-bottom: 12px;">
         <div class="card">
           <div class="card-header">
-            <span>Fatores que mais causam seus Blunders (LightGBM + SHAP)</span>
-            <span id="mlAucBadge" class="pill pill-blue">ROC-AUC: --</span>
+            <span>Fatores de Risco de Blunder (LightGBM + SHAP)</span>
+            <span id="mlAucBadge" class="tag tag-info mono">ROC-AUC: --</span>
           </div>
           <div class="card-body"><canvas id="shapChart" height="210"></canvas></div>
         </div>
@@ -199,7 +202,7 @@
       </div>
 
       <div class="card">
-        <div class="card-header"><span>Top Blunders para Revisar Agora</span></div>
+        <div class="card-header"><span>Maiores Blunders para Revisar</span></div>
         <div class="card-body" style="overflow-x:auto;">
           <table class="data-table">
             <thead>
@@ -207,12 +210,12 @@
                 <th>Abertura</th>
                 <th>Cor</th>
                 <th>Lance</th>
-                <th>Você jogou</th>
-                <th>Melhor (Stockfish)</th>
+                <th>Jogado</th>
+                <th>Melhor (SF)</th>
                 <th>Perda</th>
                 <th>Fase</th>
                 <th>Relógio</th>
-                <th>Partida</th>
+                <th>Link</th>
               </tr>
             </thead>
             <tbody id="worstBlundersBody"></tbody>
@@ -235,7 +238,7 @@
       </div>
 
       <div class="card">
-        <div class="card-header"><span>Desempenho Completo por Abertura (Brancas vs. Pretas)</span></div>
+        <div class="card-header"><span>Desempenho Completo por Abertura</span></div>
         <div class="card-body" style="overflow-x:auto;">
           <table class="data-table">
             <thead>
@@ -246,7 +249,7 @@
                 <th>Partidas</th>
                 <th>V / E / D</th>
                 <th>Winrate</th>
-                <th>Média de Lances</th>
+                <th>Lances (Média)</th>
               </tr>
             </thead>
             <tbody id="openingsTableBody"></tbody>
@@ -257,6 +260,7 @@
   </main>
 
   <div id="toast" class="toast hidden"></div>
+  <script src="/static/icons.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

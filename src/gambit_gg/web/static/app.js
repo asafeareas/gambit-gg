@@ -20,6 +20,20 @@ const TERM_PT = {
   abandoned: "Abandono",
 };
 
+function modeIcon(timeClass) {
+  if (timeClass === "rapid") return ICONS.rapid(18);
+  if (timeClass === "blitz") return ICONS.blitz(18);
+  if (timeClass === "bullet") return ICONS.bullet(18);
+  if (timeClass === "daily") return ICONS.daily(18);
+  return ICONS.knight(18);
+}
+
+function pieceBadgeHtml(color, small = false) {
+  const isWhite = color === "white";
+  const cls = `piece-badge ${small ? "piece-badge-sm" : ""} ${isWhite ? "piece-white" : "piece-black"}`;
+  return `<span class="${cls}" title="${isWhite ? "Brancas" : "Pretas"}">${ICONS.king(small ? 14 : 18, !isWhite)}</span>`;
+}
+
 function showToast(msg, duration = 3500) {
   const el = document.getElementById("toast");
   el.textContent = msg;
@@ -97,12 +111,13 @@ function renderAll(data) {
 
   document.getElementById("heroUsername").textContent = data.username;
   document.getElementById("heroRating").textContent = Math.round(s.avg_rating || 0);
-  document.getElementById("heroMeta").textContent =
-    `${s.total_games} partidas em cache · ${s.wins}V ${s.draws}E ${s.losses}D (${wr}%) · ${data.evaluated_moves_count} lances avaliados pelo Stockfish`;
+  document.getElementById("heroMeta").innerHTML =
+    `<span class="mono">${s.total_games}</span> partidas em cache &middot; ` +
+    `<span class="mono">${s.wins}V ${s.draws}E ${s.losses}D (${wr}%)</span> &middot; ` +
+    `<span class="mono">${data.evaluated_moves_count}</span> lances analisados`;
 
-  // Tags
   document.getElementById("heroTags").innerHTML = (data.tags || [])
-    .map((t) => `<span class="pill ${t.tone === "good" ? "pill-good" : "pill-warn"}">${t.label}</span>`)
+    .map((t) => `<span class="tag ${t.tone === "good" ? "tag-good" : "tag-warn"}">${t.label}</span>`)
     .join("");
 
   renderRatingsSidebar(data.ratings_by_time_class || []);
@@ -117,7 +132,6 @@ function renderAll(data) {
 }
 
 function renderRatingsSidebar(rows) {
-  const icons = { rapid: "⏱️", blitz: "⚡", bullet: "🚀", daily: "☀️" };
   const container = document.getElementById("ratingsSidebar");
   if (!rows.length) {
     container.innerHTML = `<div style="color:var(--text-muted)">Sem dados</div>`;
@@ -128,15 +142,18 @@ function renderRatingsSidebar(rows) {
       (r) => `
       <div class="rank-row">
         <div class="rank-left">
-          <div class="rank-icon">${icons[r.time_class] || "♟️"}</div>
+          <div class="rank-icon ${r.time_class}">${modeIcon(r.time_class)}</div>
           <div>
-            <div class="rank-title">${r.current_rating} <span style="font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:capitalize;">${r.time_class}</span></div>
-            <div class="rank-sub">Pico: ${r.peak_rating} · ${r.games} partidas</div>
+            <div>
+              <span class="rank-title">${r.current_rating}</span>
+              <span class="rank-mode">${r.time_class}</span>
+            </div>
+            <div class="rank-sub">Pico <span class="mono">${r.peak_rating}</span> &middot; <span class="mono">${r.games}</span> jogos</div>
           </div>
         </div>
         <div class="rank-right">
           <div class="${wrClass(r.winrate_pct)}">${r.winrate_pct}%</div>
-          <div class="rank-sub">${r.wins}V ${r.losses}D</div>
+          <div class="rank-sub mono">${r.wins}V ${r.losses}D</div>
         </div>
       </div>`
     )
@@ -146,7 +163,7 @@ function renderRatingsSidebar(rows) {
 function renderPhaseSidebar(phases) {
   const container = document.getElementById("phaseSidebar");
   if (!phases.length) {
-    container.innerHTML = `<div style="color:var(--text-muted)">Clique em <strong>Analisar com Stockfish</strong> para ver sua solidez por fase.</div>`;
+    container.innerHTML = `<div style="color:var(--text-muted)">Clique em <strong>Analisar Stockfish</strong> para ver sua solidez por fase.</div>`;
     return;
   }
   container.innerHTML = phases
@@ -157,7 +174,7 @@ function renderPhaseSidebar(phases) {
         <div class="phase-bar-item">
           <div class="phase-bar-head">
             <strong>${PHASE_PT[p.game_phase] || p.game_phase}</strong>
-            <span style="color:${color};font-weight:700;">${p.blunder_rate_pct}% blunders (${p.blunders})</span>
+            <span class="mono" style="color:${color};font-weight:700;font-size:11.5px;">${p.blunder_rate_pct}% (${p.blunders})</span>
           </div>
           <div class="progress-track">
             <div class="progress-fill" style="width:${solidity}%; background:${color};"></div>
@@ -175,7 +192,7 @@ function renderHeatmap(hours) {
     const cells = slice
       .map((h) => {
         const intensity = h.games === 0 ? 0.08 : 0.22 + 0.78 * (h.games / maxGames);
-        const bg = h.games === 0 ? "#22201d" : `rgba(129, 182, 76, ${intensity.toFixed(2)})`;
+        const bg = h.games === 0 ? "#1d1b19" : `rgba(129, 182, 76, ${intensity.toFixed(2)})`;
         return `<div class="heatmap-cell" style="background:${bg};" title="${h.hour}h: ${h.games} partidas (${h.winrate_pct}% winrate)">${h.hour}</div>`;
       })
       .join("");
@@ -193,15 +210,15 @@ function renderOpeningsSidebar(openings) {
       (o) => `
       <div class="opening-row">
         <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-          <span class="piece-badge ${o.player_color === "white" ? "piece-white" : "piece-black"}" style="width:24px;height:24px;font-size:13px;">${o.player_color === "white" ? "♔" : "♚"}</span>
+          ${pieceBadgeHtml(o.player_color, true)}
           <div style="min-width:0;">
             <div class="opening-name" title="${o.opening_name}">${o.opening_name}</div>
-            <div class="opening-sub">${o.eco_code || "--"} · média ${o.avg_moves} lances</div>
+            <div class="opening-sub"><span class="mono">${o.eco_code || "--"}</span> &middot; ${o.avg_moves} lances</div>
           </div>
         </div>
         <div style="text-align:right; flex-shrink:0;">
           <div class="${wrClass(o.winrate_pct)}">${o.winrate_pct}%</div>
-          <div class="opening-sub">${o.games} jogos</div>
+          <div class="opening-sub mono">${o.games}j</div>
         </div>
       </div>`
     )
@@ -211,15 +228,15 @@ function renderOpeningsSidebar(openings) {
 function renderRecentSummary(data) {
   const s = data.summary;
   const wr = s.total_games ? Math.round((100 * s.wins) / s.total_games) : 0;
-  document.getElementById("recentCountLabel").textContent = `${s.total_games} partidas`;
+  document.getElementById("recentCountLabel").textContent = `${s.total_games} PARTIDAS`;
   document.getElementById("donutPct").textContent = `${wr}%`;
   document.getElementById("recentRecord").innerHTML =
-    `<span style="color:#a9de72">${s.wins}V</span> · <span style="color:#b6b3ad">${s.draws}E</span> · <span style="color:#f58b88">${s.losses}D</span>`;
-  document.getElementById("recentAvgRating").textContent = `Rating médio: ${s.avg_rating}`;
+    `<span style="color:#a9de72">${s.wins}V</span> &middot; <span style="color:#aba8a1">${s.draws}E</span> &middot; <span style="color:#e86c69">${s.losses}D</span>`;
+  document.getElementById("recentAvgRating").innerHTML = `Rating médio <span class="mono" style="color:var(--text-cream)">${s.avg_rating}</span>`;
   document.getElementById("recentEvaluated").textContent =
     data.evaluated_moves_count > 0
-      ? `⚡ ${data.evaluated_moves_count} lances analisados`
-      : "Sem avaliação Stockfish ainda";
+      ? `${data.evaluated_moves_count} lances avaliados (SF)`
+      : "Sem avaliação Stockfish";
 
   destroyChart("winrateDonut");
   charts.winrateDonut = new Chart(document.getElementById("winrateDonut"), {
@@ -228,21 +245,20 @@ function renderRecentSummary(data) {
       datasets: [
         {
           data: [s.wins, s.losses, s.draws],
-          backgroundColor: ["#81b64c", "#ca3431", "#6b6862"],
+          backgroundColor: ["#81b64c", "#ca3431", "#5c5954"],
           borderWidth: 0,
         },
       ],
     },
     options: {
-      cutout: "72%",
+      cutout: "74%",
       plugins: { legend: { display: false }, tooltip: { enabled: false } },
     },
   });
 
-  // Top 3 recent openings
   const top3 = (data.openings || []).slice(0, 3);
   document.getElementById("recentTopOpenings").innerHTML =
-    `<div style="font-size:11px;color:var(--text-muted);font-weight:700;margin-bottom:6px;">PRINCIPAIS ABERTURAS</div>` +
+    `<div style="font-size:10.5px;color:var(--text-muted);font-weight:700;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:6px;">Principais Aberturas</div>` +
     top3
       .map(
         (o) => `
@@ -253,14 +269,13 @@ function renderRecentSummary(data) {
       )
       .join("");
 
-  // Quick stats
   const tt = data.time_stats || {};
   const ml = data.ml || {};
   document.getElementById("recentQuickStats").innerHTML = `
-    <div style="font-size:11px;color:var(--text-muted);font-weight:700;margin-bottom:6px;">DESTAQUES</div>
-    <div style="margin-bottom:4px;">Tempo/lance: <strong>${tt.avg_seconds_per_move || 0}s</strong></div>
-    <div style="margin-bottom:4px;">Apuro (&lt;30s): <strong>${tt.time_trouble_games || 0} jogos</strong></div>
-    <div>Taxa Blunder: <strong style="color:#fda4af;">${ml.status === "ok" ? ml.blunder_rate_pct + "%" : "--"}</strong></div>
+    <div style="font-size:10.5px;color:var(--text-muted);font-weight:700;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:6px;">Indicadores</div>
+    <div style="margin-bottom:4px;display:flex;justify-content:space-between;"><span>Tempo/lance</span><strong class="mono">${tt.avg_seconds_per_move || 0}s</strong></div>
+    <div style="margin-bottom:4px;display:flex;justify-content:space-between;"><span>Apuro (&lt;30s)</span><strong class="mono">${tt.time_trouble_games || 0}j</strong></div>
+    <div style="display:flex;justify-content:space-between;"><span>Taxa Blunder</span><strong class="mono" style="color:#f4a9a7;">${ml.status === "ok" ? ml.blunder_rate_pct + "%" : "--"}</strong></div>
   `;
 }
 
@@ -276,23 +291,23 @@ function renderAdvice(advice) {
 }
 
 function buildMatchBadges(m) {
-  const badges = [];
+  const tags = [];
   if (m.evaluated_moves > 0) {
-    if (m.blunders === 0) badges.push(`<span class="pill pill-good">0 Blunders</span>`);
-    else if (m.blunders >= 3) badges.push(`<span class="pill pill-danger">${m.blunders} Blunders</span>`);
-    else badges.push(`<span class="pill pill-warn">${m.blunders} Blunder${m.blunders > 1 ? "s" : ""}</span>`);
+    if (m.blunders === 0) tags.push(`<span class="tag tag-good">0 Blunders</span>`);
+    else if (m.blunders >= 3) tags.push(`<span class="tag tag-danger mono">${m.blunders} Blunders</span>`);
+    else tags.push(`<span class="tag tag-warn mono">${m.blunders} Blunder${m.blunders > 1 ? "s" : ""}</span>`);
 
     if (m.avg_cp_loss !== null && m.avg_cp_loss <= 60) {
-      badges.push(`<span class="pill pill-gold">Precisão Alta</span>`);
+      tags.push(`<span class="tag tag-gold">Precisão Alta</span>`);
     }
   } else {
-    badges.push(`<span class="pill pill-neutral">Aguardando Stockfish</span>`);
+    tags.push(`<span class="tag tag-neutral">Sem Stockfish</span>`);
   }
 
   if (m.min_clock_sec !== null && m.min_clock_sec < 30) {
-    badges.push(`<span class="pill pill-purple">Apuro de Tempo</span>`);
+    tags.push(`<span class="tag tag-info">Apuro de Tempo</span>`);
   }
-  return badges.join(" ");
+  return tags.join(" ");
 }
 
 function renderMatchList() {
@@ -320,7 +335,6 @@ function renderMatchList() {
       const resLabel = m.result === "win" ? "Vitória" : m.result === "loss" ? "Derrota" : "Empate";
       const termLabel = TERM_PT[m.termination] || m.termination || "";
       const movesCount = Math.ceil((m.num_plies || 0) / 2);
-      const isWhite = m.player_color === "white";
 
       return `
         <article class="match-card ${m.result}" data-idx="${idx}">
@@ -330,20 +344,18 @@ function renderMatchList() {
               <div class="match-sub">${relativeTime(m.played_at)}</div>
               <div class="match-divider"></div>
               <div class="match-result">${resLabel}</div>
-              <div class="match-sub">${termLabel} · ${movesCount} lances</div>
+              <div class="match-sub">${termLabel} &middot; <span class="mono">${movesCount}</span>L</div>
             </div>
 
             <div class="match-col match-center">
               <div class="match-opening-row">
-                <div class="piece-badge ${isWhite ? "piece-white" : "piece-black"}" title="Jogou de ${isWhite ? "Brancas" : "Pretas"}">
-                  ${isWhite ? "♔" : "♚"}
-                </div>
+                ${pieceBadgeHtml(m.player_color, false)}
                 <div style="min-width:0;">
-                  <div style="font-weight:700;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;" title="${m.opening_name}">
+                  <div style="font-weight:700;font-size:13px;color:var(--text-cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;" title="${m.opening_name}">
                     ${m.opening_name}
                   </div>
                   <div class="match-sub">
-                    <strong>${m.player_rating}</strong> vs ${m.opponent_username} (${m.opponent_rating}) · ${m.eco_code || "--"}
+                    <strong class="mono" style="color:var(--text-primary)">${m.player_rating}</strong> vs ${m.opponent_username} (<span class="mono">${m.opponent_rating}</span>) &middot; <span class="mono">${m.eco_code || "--"}</span>
                   </div>
                 </div>
               </div>
@@ -355,20 +367,20 @@ function renderMatchList() {
             <div class="match-col match-stats">
               ${
                 m.evaluated_moves > 0
-                  ? `<div>Perda média: <strong>${m.avg_cp_loss} cp</strong></div>
-                     <div class="match-sub" style="margin-top:3px;">
-                       <span style="color:#fda4af;">${m.blunders}B</span> ·
-                       <span style="color:#fcd34d;">${m.mistakes}E</span> ·
-                       <span style="color:#93c5fd;">${m.inaccuracies}I</span>
+                  ? `<div>Perda média <strong class="mono">${m.avg_cp_loss} cp</strong></div>
+                     <div class="match-sub mono" style="margin-top:3px;">
+                       <span style="color:#f4a9a7;">${m.blunders}B</span> &middot;
+                       <span style="color:#f5d896;">${m.mistakes}E</span> &middot;
+                       <span style="color:#9be8d9;">${m.inaccuracies}I</span>
                      </div>`
-                  : `<div class="match-sub">Sem análise Stockfish</div>`
+                  : `<div class="match-sub">Não analisada</div>`
               }
               <div class="match-sub" style="margin-top:4px;">
-                Média/lance: ${m.avg_move_sec != null ? m.avg_move_sec + "s" : "--"}
+                Média/lance <span class="mono">${m.avg_move_sec != null ? m.avg_move_sec + "s" : "--"}</span>
               </div>
             </div>
 
-            <button class="match-rail" onclick="toggleMatchDetail(this, '${encodeURIComponent(m.game_url)}')" title="Ver erros da partida">▾</button>
+            <button class="match-rail" onclick="toggleMatchDetail(this, '${encodeURIComponent(m.game_url)}')" title="Ver erros da partida">${ICONS.chevronDown(15)}</button>
           </div>
           <div class="match-expand hidden"></div>
         </article>`;
@@ -383,12 +395,12 @@ window.toggleMatchDetail = async function (btn, encodedUrl) {
 
   if (!panel.classList.contains("hidden")) {
     panel.classList.add("hidden");
-    btn.textContent = "▾";
+    btn.innerHTML = ICONS.chevronDown(15);
     return;
   }
 
   panel.classList.remove("hidden");
-  btn.textContent = "▴";
+  btn.innerHTML = ICONS.chevronUp(15);
   panel.innerHTML = `<div style="color:var(--text-secondary);">Carregando análise dos lances...</div>`;
 
   const resp = await fetch(`/api/game/details?game_url=${encodedUrl}`);
@@ -398,8 +410,8 @@ window.toggleMatchDetail = async function (btn, encodedUrl) {
   if (!errors.length) {
     panel.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <span style="color:var(--text-secondary);">Nenhum erro analisado em cache para esta partida (ou partida ainda não avaliada pelo Stockfish).</span>
-        <a class="link-btn" href="${gameUrl}" target="_blank" rel="noopener">Abrir no Chess.com ↗</a>
+        <span style="color:var(--text-secondary);">Nenhum erro em cache para esta partida (ou ainda não avaliada pelo Stockfish).</span>
+        <a class="link-btn" href="${gameUrl}" target="_blank" rel="noopener">Abrir no Chess.com ${ICONS.external(12)}</a>
       </div>`;
     return;
   }
@@ -407,32 +419,32 @@ window.toggleMatchDetail = async function (btn, encodedUrl) {
   const rows = errors
     .map((e) => {
       const badgeCls =
-        e.error_type === "blunder" ? "pill-danger" : e.error_type === "mistake" ? "pill-warn" : "pill-blue";
+        e.error_type === "blunder" ? "tag-danger" : e.error_type === "mistake" ? "tag-warn" : "tag-info";
       const label =
         e.error_type === "blunder" ? "Blunder" : e.error_type === "mistake" ? "Erro" : "Imprecisão";
       const pawnsLost = (e.cp_loss / 100).toFixed(1);
       return `
         <tr>
-          <td><span class="pill ${badgeCls}">${label}</span></td>
-          <td><strong>Lance ${e.move_number}</strong></td>
+          <td><span class="tag ${badgeCls}">${label}</span></td>
+          <td class="mono"><strong>${e.move_number}</strong></td>
           <td>${PHASE_PT[e.game_phase] || e.game_phase}</td>
           <td><code>${e.played_move}</code></td>
-          <td><code style="color:#4ade80;">${e.stockfish_best || "--"}</code></td>
-          <td>-${pawnsLost} peões (${e.cp_loss} cp)</td>
-          <td>${e.clock_sec != null ? e.clock_sec + "s" : "--"}</td>
+          <td><code style="color:#a9de72;">${e.stockfish_best || "--"}</code></td>
+          <td class="mono">-${pawnsLost} (${e.cp_loss} cp)</td>
+          <td class="mono">${e.clock_sec != null ? e.clock_sec + "s" : "--"}</td>
         </tr>`;
     })
     .join("");
 
   panel.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <strong>Lances críticos detectados pelo Stockfish</strong>
-      <a class="link-btn" href="${gameUrl}" target="_blank" rel="noopener">Revisar tabuleiro no Chess.com ↗</a>
+      <strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.03em;color:var(--text-cream);">Lances críticos (Stockfish)</strong>
+      <a class="link-btn" href="${gameUrl}" target="_blank" rel="noopener">Revisar no Chess.com ${ICONS.external(12)}</a>
     </div>
     <table class="data-table">
       <thead>
         <tr>
-          <th>Tipo</th><th>Lance</th><th>Fase</th><th>Você jogou</th><th>Melhor lance</th><th>Impacto</th><th>Relógio</th>
+          <th>Tipo</th><th>Lance</th><th>Fase</th><th>Jogado</th><th>Melhor (SF)</th><th>Impacto</th><th>Relógio</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
@@ -455,14 +467,14 @@ function renderXrayTab(data) {
             label: "Taxa de Blunder (%)",
             data: phases.map((p) => p.blunder_rate_pct),
             backgroundColor: ["#e5a93c", "#ca3431", "#81b64c"],
-            borderRadius: 6,
+            borderRadius: 3,
           },
         ],
       },
       options: {
         plugins: { legend: { display: false } },
         scales: {
-          y: { ticks: { color: "#b6b3ad" }, grid: { color: "#3b3834" } },
+          y: { ticks: { color: "#aba8a1" }, grid: { color: "#35322e" } },
           x: { ticks: { color: "#eeeed2" }, grid: { display: false } },
         },
       },
@@ -480,21 +492,20 @@ function renderXrayTab(data) {
             label: "Blunders",
             data: anatomy.map((a) => a.count),
             backgroundColor: "#ca3431",
-            borderRadius: 6,
+            borderRadius: 3,
           },
         ],
       },
       options: {
         plugins: { legend: { display: false } },
         scales: {
-          y: { ticks: { color: "#b6b3ad" }, grid: { color: "#3b3834" } },
+          y: { ticks: { color: "#aba8a1" }, grid: { color: "#35322e" } },
           x: { ticks: { color: "#eeeed2" }, grid: { display: false } },
         },
       },
     });
   }
 
-  // SHAP chart
   const aucBadge = document.getElementById("mlAucBadge");
   destroyChart("shapChart");
   if (ml.status === "ok" && ml.shap_importance.length) {
@@ -509,7 +520,7 @@ function renderXrayTab(data) {
             label: "Impacto médio |SHAP|",
             data: topShap.map((s) => s.mean_abs_shap),
             backgroundColor: "#81b64c",
-            borderRadius: 4,
+            borderRadius: 3,
           },
         ],
       },
@@ -517,36 +528,36 @@ function renderXrayTab(data) {
         indexAxis: "y",
         plugins: { legend: { display: false } },
         scales: {
-          x: { ticks: { color: "#b6b3ad" }, grid: { color: "#3b3834" } },
+          x: { ticks: { color: "#aba8a1" }, grid: { color: "#35322e" } },
           y: { ticks: { color: "#eeeed2" }, grid: { display: false } },
         },
       },
     });
   } else {
-    aucBadge.textContent = "Aguardando mais dados";
+    aucBadge.textContent = "Aguardando dados";
   }
 
-  // KMeans clusters
   const clEl = document.getElementById("clustersContainer");
   const clusters = data.error_clusters || [];
   clEl.innerHTML = clusters.length
     ? clusters
         .map(
           (c) => `
-          <div style="background:var(--bg-inset);border:1px solid var(--border-subtle);border-radius:6px;padding:10px 12px;margin-bottom:8px;">
+          <div class="stat-tile" style="margin-bottom:8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>${c.archetype}</strong>
-              <span class="pill pill-danger">${c.errors_count} erros</span>
+              <strong style="color:var(--text-cream);">${c.archetype}</strong>
+              <span class="tag tag-danger mono">${c.errors_count} erros</span>
             </div>
-            <div style="color:var(--text-secondary);font-size:11px;margin-top:4px;">
-              Lance médio: ${Math.round(c.avg_ply / 2)} · Perda média: ${c.avg_cp_loss} cp · Relógio médio: ${c.avg_clock_sec}s
+            <div style="color:var(--text-secondary);font-size:11px;margin-top:5px;">
+              Lance médio <span class="mono">${Math.round(c.avg_ply / 2)}</span> &middot;
+              Perda <span class="mono">${c.avg_cp_loss} cp</span> &middot;
+              Relógio <span class="mono">${c.avg_clock_sec}s</span>
             </div>
           </div>`
         )
         .join("")
     : `<div style="color:var(--text-muted)">Avalie mais partidas com o Stockfish para gerar os clusters de erro.</div>`;
 
-  // Worst blunders table
   const tbody = document.getElementById("worstBlundersBody");
   const worst = data.worst_blunders || [];
   tbody.innerHTML = worst
@@ -554,14 +565,14 @@ function renderXrayTab(data) {
       (w) => `
       <tr>
         <td>${w.opening_name}</td>
-        <td>${w.player_color === "white" ? "♔ Brancas" : "♚ Pretas"}</td>
-        <td>Lance ${w.move_number}</td>
-        <td><code style="color:#fda4af;">${w.played_move}</code></td>
-        <td><code style="color:#4ade80;">${w.stockfish_best || "--"}</code></td>
-        <td><strong>-${(w.cp_loss / 100).toFixed(1)} peões</strong></td>
+        <td><div style="display:inline-flex;align-items:center;gap:6px;">${pieceBadgeHtml(w.player_color, true)} ${w.player_color === "white" ? "Brancas" : "Pretas"}</div></td>
+        <td class="mono">${w.move_number}</td>
+        <td><code style="color:#f4a9a7;">${w.played_move}</code></td>
+        <td><code style="color:#a9de72;">${w.stockfish_best || "--"}</code></td>
+        <td class="mono"><strong>-${(w.cp_loss / 100).toFixed(1)}</strong></td>
         <td>${PHASE_PT[w.game_phase] || w.game_phase}</td>
-        <td>${w.clock_sec != null ? w.clock_sec + "s" : "--"}</td>
-        <td><a class="link-btn" href="${w.game_url}" target="_blank" rel="noopener">Abrir ↗</a></td>
+        <td class="mono">${w.clock_sec != null ? w.clock_sec + "s" : "--"}</td>
+        <td><a class="link-btn" href="${w.game_url}" target="_blank" rel="noopener">Abrir ${ICONS.external(11)}</a></td>
       </tr>`
     )
     .join("");
@@ -582,14 +593,14 @@ function renderOpeningsTab(data) {
             backgroundColor: tilt.map((t) =>
               t.previous_state.includes("Tilt") ? "#ca3431" : "#81b64c"
             ),
-            borderRadius: 6,
+            borderRadius: 3,
           },
         ],
       },
       options: {
         plugins: { legend: { display: false } },
         scales: {
-          y: { max: 100, ticks: { color: "#b6b3ad" }, grid: { color: "#3b3834" } },
+          y: { max: 100, ticks: { color: "#aba8a1" }, grid: { color: "#35322e" } },
           x: { ticks: { color: "#eeeed2" }, grid: { display: false } },
         },
       },
@@ -599,21 +610,21 @@ function renderOpeningsTab(data) {
   const tt = data.time_stats || {};
   document.getElementById("timeStatsBox").innerHTML = `
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-      <div style="background:var(--bg-inset);padding:12px;border-radius:6px;border:1px solid var(--border-subtle);">
+      <div class="stat-tile">
         <div class="rank-sub">Tempo médio por lance</div>
-        <div style="font-size:22px;font-weight:800;margin-top:4px;">${tt.avg_seconds_per_move || 0}s</div>
+        <div class="mono" style="font-size:20px;font-weight:700;margin-top:4px;color:var(--text-cream);">${tt.avg_seconds_per_move || 0}s</div>
       </div>
-      <div style="background:var(--bg-inset);padding:12px;border-radius:6px;border:1px solid var(--border-subtle);">
+      <div class="stat-tile">
         <div class="rank-sub">Jogos com apuro (&lt;30s)</div>
-        <div style="font-size:22px;font-weight:800;margin-top:4px;">${tt.time_trouble_games || 0}</div>
+        <div class="mono" style="font-size:20px;font-weight:700;margin-top:4px;color:var(--text-cream);">${tt.time_trouble_games || 0}</div>
       </div>
-      <div style="background:var(--bg-inset);padding:12px;border-radius:6px;border:1px solid var(--border-subtle);">
+      <div class="stat-tile">
         <div class="rank-sub">Winrate em apuro</div>
-        <div style="font-size:20px;font-weight:800;color:#fcd34d;margin-top:4px;">${tt.winrate_in_time_trouble != null ? tt.winrate_in_time_trouble + "%" : "--"}</div>
+        <div class="mono" style="font-size:19px;font-weight:700;color:var(--chess-amber);margin-top:4px;">${tt.winrate_in_time_trouble != null ? tt.winrate_in_time_trouble + "%" : "--"}</div>
       </div>
-      <div style="background:var(--bg-inset);padding:12px;border-radius:6px;border:1px solid var(--border-subtle);">
+      <div class="stat-tile">
         <div class="rank-sub">Winrate sem apuro</div>
-        <div style="font-size:20px;font-weight:800;color:#4ade80;margin-top:4px;">${tt.winrate_without_time_trouble != null ? tt.winrate_without_time_trouble + "%" : "--"}</div>
+        <div class="mono" style="font-size:19px;font-weight:700;color:#a9de72;margin-top:4px;">${tt.winrate_without_time_trouble != null ? tt.winrate_without_time_trouble + "%" : "--"}</div>
       </div>
     </div>`;
 
@@ -622,17 +633,23 @@ function renderOpeningsTab(data) {
     .map(
       (o) => `
       <tr>
-        <td>${o.player_color === "white" ? "♔ Brancas" : "♚ Pretas"}</td>
+        <td><div style="display:inline-flex;align-items:center;gap:6px;">${pieceBadgeHtml(o.player_color, true)} ${o.player_color === "white" ? "Brancas" : "Pretas"}</div></td>
         <td><code>${o.eco_code || "--"}</code></td>
         <td><strong>${o.opening_name}</strong></td>
-        <td>${o.games}</td>
-        <td>${o.wins}V / ${o.draws}E / ${o.losses}D</td>
+        <td class="mono">${o.games}</td>
+        <td class="mono">${o.wins}V / ${o.draws}E / ${o.losses}D</td>
         <td class="${wrClass(o.winrate_pct)}">${o.winrate_pct}%</td>
-        <td>${o.avg_moves}</td>
+        <td class="mono">${o.avg_moves}</td>
       </tr>`
     )
     .join("");
 }
+
+// Mount static icons
+document.getElementById("brandIcon").innerHTML = ICONS.knight(17);
+document.getElementById("heroCrest").innerHTML = ICONS.knight(36);
+document.getElementById("btnSync").innerHTML = `${ICONS.refresh(14)} Atualizar Partidas`;
+document.getElementById("btnEval").innerHTML = `${ICONS.cpu(14)} Analisar Stockfish`;
 
 // Event listeners
 document.getElementById("searchForm").addEventListener("submit", (e) => {
@@ -659,7 +676,7 @@ document.getElementById("openingFilterInput").addEventListener("input", renderMa
 document.getElementById("btnSync").addEventListener("click", async (e) => {
   const btn = e.currentTarget;
   btn.disabled = true;
-  btn.textContent = "Sincronizando...";
+  btn.innerHTML = `${ICONS.refresh(14)} Sincronizando...`;
   try {
     const resp = await fetch(`/api/player/${encodeURIComponent(currentUsername)}/sync`, {
       method: "POST",
@@ -668,20 +685,20 @@ document.getElementById("btnSync").addEventListener("click", async (e) => {
     });
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.detail || "Falha no sync");
-    showToast(`Sync concluído! +${data.summary.newly_synced_games} novas partidas.`);
+    showToast(`Sync concluído: +${data.summary.newly_synced_games} novas partidas.`);
     await loadPlayer(currentUsername);
   } catch (err) {
     showToast(`Erro: ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.textContent = "↻ Atualizar Partidas";
+    btn.innerHTML = `${ICONS.refresh(14)} Atualizar Partidas`;
   }
 });
 
 document.getElementById("btnEval").addEventListener("click", async (e) => {
   const btn = e.currentTarget;
   btn.disabled = true;
-  btn.textContent = "Analisando...";
+  btn.innerHTML = `${ICONS.cpu(14)} Analisando...`;
   try {
     const resp = await fetch(`/api/player/${encodeURIComponent(currentUsername)}/evaluate`, {
       method: "POST",
@@ -690,13 +707,13 @@ document.getElementById("btnEval").addEventListener("click", async (e) => {
     });
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.detail || "Falha no Stockfish");
-    showToast(`Stockfish avaliou ${data.evaluated_moves} lances!`);
+    showToast(`Stockfish avaliou ${data.evaluated_moves} lances.`);
     await loadPlayer(currentUsername);
   } catch (err) {
     showToast(`Erro: ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.textContent = "⚡ Analisar com Stockfish";
+    btn.innerHTML = `${ICONS.cpu(14)} Analisar Stockfish`;
   }
 });
 
