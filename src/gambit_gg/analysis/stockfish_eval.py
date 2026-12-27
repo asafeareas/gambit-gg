@@ -48,6 +48,8 @@ def score_to_cp(score: chess.engine.PovScore, perspective: chess.Color) -> int:
     """Convert a Stockfish PovScore into capped centipawns from `perspective`."""
     pov = score.pov(perspective)
     if pov.is_mate():
+        if pov == chess.engine.MateGiven:
+            return MATE_CP_CAP
         mate_in = pov.mate()
         return MATE_CP_CAP if (mate_in is not None and mate_in > 0) else -MATE_CP_CAP
     cp = pov.score()
@@ -120,10 +122,15 @@ def evaluate_player_games(
                     move = chess.Move.from_uci(uci)
                     board.push(move)
 
-                    info_after = engine.analyse(board, limit)
-                    eval_after = score_to_cp(info_after["score"], perspective)
+                    if board.is_checkmate():
+                        eval_after = MATE_CP_CAP
+                    elif board.is_stalemate() or board.is_insufficient_material():
+                        eval_after = 0
+                    else:
+                        info_after = engine.analyse(board, limit)
+                        eval_after = score_to_cp(info_after["score"], perspective)
 
-                    cp_loss = max(0, eval_before - eval_after)
+                    cp_loss = 0 if uci == best_move_uci else max(0, eval_before - eval_after)
                     eval_records.append(
                         {
                             "game_url": game_url,
