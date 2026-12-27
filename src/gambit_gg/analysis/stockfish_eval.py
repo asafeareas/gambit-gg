@@ -1,6 +1,7 @@
 """Stockfish-backed move evaluation, game phase detection, and blunder classification."""
 
 import argparse
+import math
 from pathlib import Path
 from typing import Any
 
@@ -33,13 +34,41 @@ def detect_game_phase(board: chess.Board, ply: int) -> str:
     return "middlegame"
 
 
-def classify_error(cp_loss: int) -> str:
-    """Classify centipawn loss into standard chess error buckets."""
-    if cp_loss >= 200:
+def cp_to_win_prob(cp: int) -> float:
+    """Convert centipawn evaluation into win probability (0..100%) using Lichess's sigmoid."""
+    clamped = max(-MATE_CP_CAP, min(MATE_CP_CAP, cp))
+    return 50.0 + 50.0 * (2.0 / (1.0 + math.exp(-0.00368208 * clamped)) - 1.0)
+
+
+def classify_error(
+    eval_before_cp: int,
+    eval_after_cp: int | None = None,
+    *,
+    is_best_move: bool = False,
+) -> str:
+    """Classify a move using win-probability drop (Chess.com / Lichess standard).
+
+    Avoids false blunders when already completely winning (+9 -> +7) or already lost (-7 -> -9).
+    If called with a single integer argument (legacy cp_loss), falls back to cp thresholds.
+    """
+    if is_best_move:
+        return "good"
+    if eval_after_cp is None:
+        cp_loss = eval_before_cp
+        if cp_loss >= 200:
+            return "blunder"
+        if cp_loss >= 100:
+            return "mistake"
+        if cp_loss >= 50:
+            return "inaccuracy"
+        return "good"
+
+    win_prob_loss = max(0.0, cp_to_win_prob(eval_before_cp) - cp_to_win_prob(eval_after_cp))
+    if win_prob_loss >= 20.0:
         return "blunder"
-    if cp_loss >= 100:
+    if win_prob_loss >= 10.0:
         return "mistake"
-    if cp_loss >= 50:
+    if win_prob_loss >= 5.0:
         return "inaccuracy"
     return "good"
 
@@ -130,7 +159,8 @@ def evaluate_player_games(
                         info_after = engine.analyse(board, limit)
                         eval_after = score_to_cp(info_after["score"], perspective)
 
-                    cp_loss = 0 if uci == best_move_uci else max(0, eval_before - eval_after)
+                    is_best = bool(best_move_uci and uci == best_move_uci)
+                    cp_loss = 0 if is_best else max(0, eval_before - eval_after)
                     eval_records.append(
                         {
                             "game_url": game_url,
@@ -140,7 +170,9 @@ def evaluate_player_games(
                             "cp_loss": cp_loss,
                             "best_move_uci": best_move_uci,
                             "game_phase": phase,
-                            "error_type": classify_error(cp_loss),
+                            "error_type": classify_error(
+                                eval_before, eval_after, is_best_move=is_best
+                            ),
                             "depth": depth,
                         }
                     )
@@ -159,6 +191,44 @@ def evaluate_player_games(
                     evaluated_moves += len(eval_records)
 
     return evaluated_moves
+
+
+def reclassify_cached_evaluations(db_path: Path | str = DUCKDB_PATH) -> dict[str, int]:
+    """Re-apply calibrated win-probability error classification to all cached evaluations."""
+    counts = {"updated": 0, "blunder": 0, "mistake": 0, "inaccuracy": 0, "good": 0}
+    with GambitStore(db_path) as store:
+        rows = store.conn.execute(
+            """
+            SELECT e.game_url, e.ply, m.san, m.uci, e.best_move_uci,
+                   e.eval_before_cp, e.eval_after_cp
+            FROM move_evaluations e
+            JOIN moves m ON e.game_url = m.game_url AND e.ply = m.ply
+            """
+        ).fetchall()
+
+        updates: list[tuple[int, int, str, str, int]] = []
+        for game_url, ply, san, uci, best_uci, ev_before, ev_after in rows:
+            is_checkmate = isinstance(san, str) and san.endswith("#")
+            fixed_after = MATE_CP_CAP if is_checkmate else int(ev_after)
+            fixed_before = int(ev_before)
+            is_best = is_checkmate or bool(best_uci and uci == best_uci)
+            cp_loss = 0 if is_best else max(0, fixed_before - fixed_after)
+            err_type = classify_error(fixed_before, fixed_after, is_best_move=is_best)
+            counts[err_type] += 1
+            updates.append((fixed_after, cp_loss, err_type, game_url, int(ply)))
+
+        if updates:
+            store.conn.executemany(
+                """
+                UPDATE move_evaluations
+                SET eval_after_cp = ?, cp_loss = ?, error_type = ?
+                WHERE game_url = ? AND ply = ?
+                """,
+                updates,
+            )
+            counts["updated"] = len(updates)
+
+    return counts
 
 
 def main() -> None:
