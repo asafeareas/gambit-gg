@@ -89,6 +89,58 @@ class GambitStore:
             )
             """
         )
+        self.conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS player_profiles (
+                username VARCHAR PRIMARY KEY,
+                display_name VARCHAR,
+                avatar_url VARCHAR,
+                title VARCHAR,
+                profile_url VARCHAR,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+
+    def upsert_player_profile(self, profile: dict[str, Any]) -> None:
+        """Store or refresh cached Chess.com profile metadata (avatar, title, name)."""
+        uname = str(profile.get("username", "")).lower()
+        if not uname:
+            return
+        self.conn.execute("DELETE FROM player_profiles WHERE username = ?", [uname])
+        self.conn.execute(
+            """
+            INSERT INTO player_profiles (username, display_name, avatar_url, title, profile_url)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            [
+                uname,
+                profile.get("name") or profile.get("display_name"),
+                profile.get("avatar") or profile.get("avatar_url"),
+                profile.get("title"),
+                profile.get("url") or profile.get("profile_url"),
+            ],
+        )
+
+    def get_player_profile(self, username: str) -> dict[str, Any] | None:
+        """Return cached profile metadata for a player, if stored."""
+        row = self.conn.execute(
+            """
+            SELECT username, display_name, avatar_url, title, profile_url
+            FROM player_profiles
+            WHERE username = ?
+            """,
+            [username.lower()],
+        ).fetchone()
+        if not row:
+            return None
+        return {
+            "username": row[0],
+            "display_name": row[1],
+            "avatar_url": row[2],
+            "title": row[3],
+            "profile_url": row[4],
+        }
 
     def get_existing_game_urls(self, username: str) -> set[str]:
         """Return already-stored game URLs for a given user."""

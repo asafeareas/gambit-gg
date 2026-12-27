@@ -77,6 +77,19 @@ function setActiveTab(tabName) {
   });
 }
 
+function renderHeroProfile(data) {
+  const profile = data.profile || {};
+  const crestEl = document.getElementById("heroCrest");
+  if (profile.avatar_url) {
+    crestEl.innerHTML = `<img src="${profile.avatar_url}" alt="${data.username}" class="avatar-img" onerror="this.parentElement.innerHTML = ICONS.knight(36)" />`;
+  } else {
+    crestEl.innerHTML = ICONS.knight(36);
+  }
+
+  const titleHtml = profile.title ? `<span class="title-badge">${profile.title}</span> ` : "";
+  document.getElementById("heroUsername").innerHTML = `${titleHtml}${data.username}`;
+}
+
 async function loadPlayer(username) {
   currentUsername = username.trim().toLowerCase();
   document.getElementById("searchInput").value = currentUsername;
@@ -90,6 +103,7 @@ async function loadPlayer(username) {
   }
   const data = await resp.json();
   currentData = data;
+  renderHeroProfile(data);
 
   if (!data.has_data) {
     document.getElementById("emptyState").classList.remove("hidden");
@@ -109,7 +123,7 @@ function renderAll(data) {
   const s = data.summary;
   const wr = s.total_games ? ((100 * s.wins) / s.total_games).toFixed(1) : "0.0";
 
-  document.getElementById("heroUsername").textContent = data.username;
+  renderHeroProfile(data);
   document.getElementById("heroRating").textContent = Math.round(s.avg_rating || 0);
   document.getElementById("heroMeta").innerHTML =
     `<span class="mono">${s.total_games}</span> partidas em cache &middot; ` +

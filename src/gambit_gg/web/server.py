@@ -24,6 +24,7 @@ from gambit_gg.analysis.metrics import (
 )
 from gambit_gg.analysis.stockfish_eval import evaluate_player_games
 from gambit_gg.config import CHESS_COM_USERNAME, DUCKDB_PATH, STOCKFISH_DEPTH
+from gambit_gg.ingestion.chess_com import get_player_profile as fetch_chess_com_profile
 from gambit_gg.ingestion.pipeline import sync_player_games
 from gambit_gg.ingestion.storage import GambitStore
 from gambit_gg.ml.models import (
@@ -80,6 +81,23 @@ def get_client_config() -> dict[str, Any]:
     }
 
 
+def _ensure_player_profile(
+    store: GambitStore,
+    username: str,
+    force_refresh: bool = False,
+) -> dict[str, Any]:
+    """Return cached Chess.com profile (avatar, title, name) or fetch from public API."""
+    cached = None if force_refresh else store.get_player_profile(username)
+    if cached is not None:
+        return cached
+    try:
+        raw = fetch_chess_com_profile(username, timeout=8)
+        store.upsert_player_profile(raw)
+        return store.get_player_profile(username) or {"username": username}
+    except Exception:
+        return store.get_player_profile(username) or {"username": username}
+
+
 @app.get("/api/player/{username}")
 def get_player_dashboard(
     username: str,
@@ -90,6 +108,7 @@ def get_player_dashboard(
         raise HTTPException(status_code=400, detail="Username is required.")
 
     with GambitStore(db_path) as store:
+        profile = _ensure_player_profile(store, uname)
         summary = store.get_player_summary(uname)
         for key in ("first_game", "last_game"):
             summary[key] = _clean_value(summary.get(key))
@@ -98,6 +117,7 @@ def get_player_dashboard(
             return {
                 "username": uname,
                 "has_data": False,
+                "profile": profile,
                 "summary": summary,
             }
 
@@ -135,6 +155,7 @@ def get_player_dashboard(
     return {
         "username": uname,
         "has_data": True,
+        "profile": profile,
         "summary": summary,
         "evaluated_moves_count": len(ml_df),
         "ratings_by_time_class": _df_to_records(ratings_df),
@@ -166,7 +187,10 @@ def get_game_details(game_url: str = Query(...)) -> dict[str, Any]:
 @app.post("/api/player/{username}/sync")
 def trigger_sync(username: str, payload: SyncRequest) -> dict[str, Any]:
     try:
-        res = sync_player_games(username=username.strip(), max_games=payload.max_games)
+        uname = username.strip()
+        res = sync_player_games(username=uname, max_games=payload.max_games)
+        with GambitStore(DUCKDB_PATH) as store:
+            _ensure_player_profile(store, uname.lower(), force_refresh=True)
         for key in ("first_game", "last_game"):
             res[key] = _clean_value(res.get(key))
         return {"status": "ok", "summary": res}
