@@ -26,7 +26,6 @@ data/processed/*
 
 # Engines / Binaries
 bin/
-stockfish*
 *.exe
 
 # Jupyter
