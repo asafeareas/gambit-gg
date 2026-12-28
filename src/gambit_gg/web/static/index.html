@@ -259,25 +259,8 @@
     </section>
   </main>
 
-  <div id="replayModal" class="replay-modal hidden" role="dialog" aria-modal="true" aria-label="Replay Interativo em Tela Cheia">
-    <div class="replay-modal-backdrop" id="replayModalBackdrop"></div>
-    <div class="replay-modal-dialog">
-      <div class="replay-modal-header">
-        <div>
-          <strong id="replayModalTitle" style="font-size:14px;color:var(--text-cream);">Análise Interativa</strong>
-          <span id="replayModalSub" class="card-header-meta" style="margin-left:10px;">Arraste qualquer peça para simular linhas</span>
-        </div>
-        <div style="display:flex;align-items:center;gap:12px;">
-          <a id="replayModalLink" class="link-btn" href="#" target="_blank" rel="noopener">Chess.com</a>
-          <button type="button" id="replayModalClose" class="btn btn-secondary" style="padding:5px 10px;font-size:12px;">Fechar (Esc)</button>
-        </div>
-      </div>
-      <div id="replayModalBody" class="replay-modal-body"></div>
-    </div>
-  </div>
-
   <div id="toast" class="toast hidden"></div>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="/static/chess.min.js"></script>
   <script src="/static/icons.js"></script>
   <script src="/static/board.js"></script>
   <script src="/static/app.js"></script>

@@ -74,6 +74,11 @@ def serve_index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/review")
+def serve_review() -> FileResponse:
+    return FileResponse(STATIC_DIR / "review.html")
+
+
 @app.get("/api/config")
 def get_client_config() -> dict[str, Any]:
     return {
@@ -183,6 +188,7 @@ def get_game_details(game_url: str = Query(...)) -> dict[str, Any]:
     return {
         "game_url": game_url,
         "player_color": replay["player_color"],
+        "game_meta": replay.get("game_meta", {}),
         "initial_fen": replay["initial_fen"],
         "moves": replay["moves"],
         "errors": _df_to_records(details_df),

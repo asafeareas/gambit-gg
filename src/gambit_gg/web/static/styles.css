@@ -1197,106 +1197,169 @@ code {
   border-color: var(--chess-green);
 }
 
-/* Full-Screen Analysis Modal */
-.replay-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.replay-modal-backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(14, 13, 12, 0.84);
-}
-
-.replay-modal-dialog {
-  position: relative;
-  z-index: 1;
-  width: min(1040px, 100%);
-  max-height: 94vh;
-  background: var(--bg-page);
-  border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+/* Dedicated Full-Page Game Review Workspace (/review) */
+.review-body {
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  background: var(--bg-page);
 }
 
-.replay-modal-header {
-  padding: 12px 16px;
+.review-topbar {
+  height: 52px;
   background: var(--bg-header);
   border-bottom: 1px solid var(--border-subtle);
+  padding: 0 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.review-topbar-left,
+.review-topbar-right {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
+  min-width: 0;
 }
 
-.replay-modal-body {
-  padding: 16px;
-  overflow-y: auto;
+.review-back-btn {
+  padding: 6px 11px;
+  font-size: 12px;
+  text-decoration: none;
+  flex-shrink: 0;
 }
 
-.replay-layout-modal {
-  grid-template-columns: 564px 1fr;
-  gap: 18px;
+.review-title-block {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.replay-layout-modal .chess-board-wrap {
-  width: 536px;
-  height: 536px;
+.review-workspace {
+  flex: 1;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 18px 20px;
+  display: flex;
+  align-items: stretch;
 }
 
-.replay-layout-modal .eval-bar {
-  width: 22px;
+.review-mount {
+  width: 100%;
 }
 
-.replay-layout-modal .eval-bar-label {
+.replay-layout-fullpage {
+  display: grid;
+  grid-template-columns: minmax(320px, min(calc(100vh - 150px), 660px)) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-bottom: 0;
+}
+
+.replay-layout-fullpage .replay-board-col {
+  width: 100%;
+}
+
+.replay-layout-fullpage .board-with-eval {
+  width: 100%;
+}
+
+.replay-layout-fullpage .eval-bar {
+  width: 24px;
+}
+
+.replay-layout-fullpage .eval-bar-label {
   font-size: 9px;
 }
 
-.replay-layout-modal .replay-controls {
-  width: 564px;
+.replay-layout-fullpage .chess-board-wrap {
+  width: calc(100% - 30px);
+  height: auto;
+  aspect-ratio: 1 / 1;
 }
 
-.replay-layout-modal .ctrl-btn {
-  height: 36px;
+.replay-layout-fullpage .replay-controls {
+  width: 100%;
+  margin-top: 10px;
 }
 
-.replay-layout-modal .replay-moves-col {
-  height: 579px;
+.replay-layout-fullpage .ctrl-btn {
+  height: 38px;
+}
+
+.replay-layout-fullpage .replay-moves-col {
+  height: min(calc(100vh - 102px), 708px);
+}
+
+.review-errors-section {
+  border-top: 1px solid var(--border-subtle);
+  max-height: 210px;
+  display: flex;
+  flex-direction: column;
+}
+
+.review-errors-head {
+  padding: 7px 10px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.review-errors-list {
+  overflow-y: auto;
+  padding: 5px 6px;
+}
+
+.review-err-item {
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  padding: 5px 7px;
+  color: var(--text-primary);
+  display: grid;
+  grid-template-columns: 78px 1fr 54px 44px;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  cursor: pointer;
+  font-size: 11.5px;
+}
+
+.review-err-item:hover {
+  background: rgba(129, 182, 76, 0.1);
+  border-color: rgba(129, 182, 76, 0.35);
 }
 
 @media (max-width: 960px) {
-  .replay-layout-modal {
+  .review-topbar {
+    height: auto;
+    padding: 10px 12px;
+    flex-wrap: wrap;
+  }
+
+  .review-workspace {
+    padding: 12px;
+  }
+
+  .replay-layout-fullpage {
     grid-template-columns: 1fr;
   }
 
-  .replay-layout-modal .replay-board-col {
-    width: 100%;
-    max-width: 480px;
+  .replay-layout-fullpage .replay-board-col {
+    max-width: 520px;
     margin: 0 auto;
   }
 
-  .replay-layout-modal .chess-board-wrap {
-    width: calc(100% - 28px);
-    height: auto;
-    aspect-ratio: 1 / 1;
-  }
-
-  .replay-layout-modal .replay-controls {
-    width: 100%;
-  }
-
-  .replay-layout-modal .replay-moves-col {
-    height: 260px;
+  .replay-layout-fullpage .replay-moves-col {
+    height: 360px;
   }
 }
 

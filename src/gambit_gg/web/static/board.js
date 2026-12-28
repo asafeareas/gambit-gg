@@ -137,7 +137,8 @@ class ChessReplay {
     this.playerColor = data.player_color || "white";
     this.flipped = options.flipped ?? this.playerColor === "black";
     this.plyIndex = options.startPly ?? 0;
-    this.isModal = Boolean(options.isModal);
+    this.fullPage = Boolean(options.fullPage);
+    this.errors = options.errors || data.errors || [];
     this.onExpand = options.onExpand || null;
     this.timer = null;
 
@@ -153,12 +154,30 @@ class ChessReplay {
   }
 
   _buildShell() {
-    const expandBtnHtml = !this.isModal && this.onExpand
-      ? `<button type="button" class="ctrl-btn ctrl-expand" data-act="expand" title="Abrir em tela cheia">${CTRL_ICONS.expand}</button>`
+    const expandBtnHtml = !this.fullPage && this.onExpand
+      ? `<button type="button" class="ctrl-btn ctrl-expand" data-act="expand" title="Abrir página de análise em tela cheia">${CTRL_ICONS.expand}</button>`
+      : "";
+
+    const errorsPanelHtml = this.fullPage && this.errors.length
+      ? `<div class="review-errors-section">
+          <div class="review-errors-head">Lances Críticos (Stockfish)</div>
+          <div class="review-errors-list">
+            ${this.errors.map((e) => {
+              const cls = e.error_type === "blunder" ? "tag-danger" : e.error_type === "mistake" ? "tag-warn" : "tag-info";
+              const lbl = e.error_type === "blunder" ? "Blunder" : e.error_type === "mistake" ? "Erro" : "Imprecisão";
+              return `<button type="button" class="review-err-item" data-jump-ply="${e.ply}">
+                <span class="tag ${cls}">${lbl}</span>
+                <span class="mono"><strong>L${e.move_number}</strong> ${e.played_move}</span>
+                <span class="mono" style="color:#a9de72;">${e.stockfish_best || "--"}</span>
+                <span class="mono" style="color:var(--text-muted);">-${(e.cp_loss / 100).toFixed(1)}</span>
+              </button>`;
+            }).join("")}
+          </div>
+        </div>`
       : "";
 
     this.container.innerHTML = `
-      <div class="replay-layout ${this.isModal ? "replay-layout-modal" : ""}">
+      <div class="replay-layout ${this.fullPage ? "replay-layout-fullpage" : ""}">
         <div class="replay-board-col">
           <div class="board-with-eval">
             <div class="eval-bar" title="Avaliação Stockfish">
@@ -184,6 +203,7 @@ class ChessReplay {
           <div class="replay-status-bar"></div>
           <div class="sim-banner hidden"></div>
           <div class="replay-move-list"></div>
+          ${errorsPanelHtml}
         </div>
       </div>
     `;
@@ -215,6 +235,13 @@ class ChessReplay {
       });
     });
 
+    this.container.querySelectorAll(".review-err-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.stopPlay();
+        this.goToPly(Number(btn.dataset.jumpPly));
+      });
+    });
+
     this._bindBoardInteractions();
     this._renderMoveList();
   }
@@ -233,12 +260,16 @@ class ChessReplay {
   }
 
   _bindBoardInteractions() {
+    this.boardEl.addEventListener("dragstart", (e) => e.preventDefault());
+
     this.boardEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
       const sqEl = e.target.closest(".sq");
       if (!sqEl) return;
       const sq = sqEl.dataset.sq;
       if (!sq) return;
 
+      e.preventDefault();
       const chess = this._getChessInstance();
       if (!chess) return;
 

@@ -12,6 +12,10 @@ def test_index_and_config_endpoints() -> None:
     assert resp.status_code == 200
     assert "gambit.gg" in resp.text
 
+    rev = client.get("/review")
+    assert rev.status_code == 200
+    assert "reviewMount" in rev.text
+
     cfg = client.get("/api/config")
     assert cfg.status_code == 200
     assert "default_username" in cfg.json()

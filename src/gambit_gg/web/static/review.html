@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>gambit.gg — Análise da Partida</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="review-body">
+  <header class="review-topbar">
+    <div class="review-topbar-left">
+      <a href="/" class="btn btn-secondary review-back-btn">&larr; Voltar ao Perfil</a>
+      <div class="review-title-block">
+        <strong id="reviewOpening" style="color:var(--text-cream);font-size:13.5px;">Carregando partida...</strong>
+        <span id="reviewMatchMeta" class="card-header-meta"></span>
+      </div>
+    </div>
+    <div class="review-topbar-right">
+      <span class="tag tag-good">Simulação Livre: arraste ou clique nas peças</span>
+      <a id="reviewExternalLink" class="link-btn" href="#" target="_blank" rel="noopener">Chess.com</a>
+    </div>
+  </header>
+
+  <main class="review-workspace">
+    <div id="reviewMount" class="review-mount"></div>
+  </main>
+
+  <script src="/static/chess.min.js"></script>
+  <script src="/static/icons.js"></script>
+  <script src="/static/board.js"></script>
+  <script>
+    (async function bootReviewPage() {
+      const params = new URLSearchParams(window.location.search);
+      const gameUrl = params.get("game_url");
+      const startPly = Number(params.get("ply") || "0");
+
+      if (!gameUrl) {
+        document.getElementById("reviewMount").innerHTML =
+          `<div class="card"><div class="card-body">Partida não informada. <a class="link-btn" href="/">Voltar</a></div></div>`;
+        return;
+      }
+
+      const extLink = document.getElementById("reviewExternalLink");
+      extLink.href = gameUrl;
+      extLink.innerHTML = `Chess.com ${ICONS.external(12)}`;
+
+      const resp = await fetch(`/api/game/details?game_url=${encodeURIComponent(gameUrl)}`);
+      if (!resp.ok) {
+        document.getElementById("reviewMount").innerHTML =
+          `<div class="card"><div class="card-body">Não foi possível carregar os lances desta partida.</div></div>`;
+        return;
+      }
+
+      const data = await resp.json();
+      const meta = data.game_meta || {};
+      document.getElementById("reviewOpening").textContent = meta.opening_name || "Análise da Partida";
+      if (meta.username) {
+        document.getElementById("reviewMatchMeta").textContent =
+          `${meta.username} (${meta.player_rating}) vs ${meta.opponent_username} (${meta.opponent_rating}) · ${(meta.time_class || "").toUpperCase()}`;
+      }
+
+      const replay = new window.ChessReplay(document.getElementById("reviewMount"), data, {
+        fullPage: true,
+        startPly,
+        errors: data.errors || [],
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          replay.stepBack();
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          replay.stepForward();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

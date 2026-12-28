@@ -402,47 +402,10 @@ function renderMatchList() {
     .join("");
 }
 
-let activeModalReplay = null;
-
-function closeReplayModal() {
-  const modal = document.getElementById("replayModal");
-  if (activeModalReplay) {
-    activeModalReplay.stopPlay();
-    activeModalReplay = null;
-  }
-  modal.classList.add("hidden");
-  document.getElementById("replayModalBody").innerHTML = "";
+function openFullReviewPage(gameUrl, startPly) {
+  const url = `/review?game_url=${encodeURIComponent(gameUrl)}&ply=${Number(startPly || 0)}`;
+  window.location.href = url;
 }
-
-function openReplayModal(data, startPly, flipped, gameUrl) {
-  const modal = document.getElementById("replayModal");
-  const body = document.getElementById("replayModalBody");
-  const link = document.getElementById("replayModalLink");
-  link.href = gameUrl;
-  link.innerHTML = `Abrir no Chess.com ${ICONS.external(12)}`;
-
-  modal.classList.remove("hidden");
-  body.innerHTML = `<div class="modal-replay-mount"></div>`;
-  activeModalReplay = new window.ChessReplay(body.querySelector(".modal-replay-mount"), data, {
-    isModal: true,
-    startPly,
-    flipped,
-  });
-}
-
-document.getElementById("replayModalClose")?.addEventListener("click", closeReplayModal);
-document.getElementById("replayModalBackdrop")?.addEventListener("click", closeReplayModal);
-document.addEventListener("keydown", (e) => {
-  if (!activeModalReplay) return;
-  if (e.key === "Escape") closeReplayModal();
-  else if (e.key === "ArrowLeft") {
-    e.preventDefault();
-    activeModalReplay.stepBack();
-  } else if (e.key === "ArrowRight") {
-    e.preventDefault();
-    activeModalReplay.stepForward();
-  }
-});
 
 window.toggleMatchDetail = async function (btn, encodedUrl) {
   const card = btn.closest(".match-card");
@@ -521,7 +484,7 @@ window.toggleMatchDetail = async function (btn, encodedUrl) {
 
   if (moves.length && window.ChessReplay) {
     const replay = new window.ChessReplay(panel.querySelector(".replay-mount"), data, {
-      onExpand: (instance) => openReplayModal(data, instance.plyIndex, instance.flipped, gameUrl),
+      onExpand: (instance) => openFullReviewPage(gameUrl, instance.plyIndex),
     });
     panel._replay = replay;
 
@@ -529,7 +492,7 @@ window.toggleMatchDetail = async function (btn, encodedUrl) {
     if (fsBtn) {
       fsBtn.addEventListener("click", () => {
         replay.stopPlay();
-        openReplayModal(data, replay.plyIndex, replay.flipped, gameUrl);
+        openFullReviewPage(gameUrl, replay.plyIndex);
       });
     }
 

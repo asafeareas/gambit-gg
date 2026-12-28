@@ -335,10 +335,29 @@ def get_game_replay(
     import chess
 
     game_row = conn.execute(
-        "SELECT player_color FROM games WHERE game_url = ?",
+        """
+        SELECT username, player_color, player_rating, opponent_username,
+               opponent_rating, opening_name, eco_code, time_class, result
+        FROM games
+        WHERE game_url = ?
+        """,
         [game_url],
     ).fetchone()
-    player_color = str(game_row[0]) if game_row else "white"
+    if game_row:
+        game_meta = {
+            "username": game_row[0],
+            "player_color": str(game_row[1]),
+            "player_rating": int(game_row[2] or 0),
+            "opponent_username": game_row[3],
+            "opponent_rating": int(game_row[4] or 0),
+            "opening_name": game_row[5],
+            "eco_code": game_row[6],
+            "time_class": game_row[7],
+            "result": game_row[8],
+        }
+    else:
+        game_meta = {"player_color": "white"}
+    player_color = game_meta["player_color"]
 
     rows = conn.execute(
         """
@@ -416,6 +435,7 @@ def get_game_replay(
     return {
         "game_url": game_url,
         "player_color": player_color,
+        "game_meta": game_meta,
         "initial_fen": chess.STARTING_FEN,
         "moves": moves,
     }
