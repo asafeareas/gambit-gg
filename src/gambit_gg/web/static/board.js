@@ -40,7 +40,112 @@ const CTRL_ICONS = {
   last: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6v12"/><path d="M7 6l6 6l-6 6"/></svg>`,
   flip: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4l-4 4"/><path d="M21 7h-11a4 4 0 0 0 -4 4"/><path d="M7 21l-4 -4l4 -4"/><path d="M3 17h11a4 4 0 0 0 4 -4"/></svg>`,
   expand: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21h-6v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7 -7"/></svg>`,
+  soundOn: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/></svg>`,
+  soundOff: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/><path d="M16 10l4 4m0 -4l-4 4"/></svg>`,
   reset: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg>`,
+};
+
+/* Tactile Web Audio API Chess Sound Synthesizer (zero external audio files) */
+const ChessSounds = (() => {
+  let ctx = null;
+  let muted = localStorage.getItem("gambit_muted") === "1";
+
+  function getCtx() {
+    if (muted) return null;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!ctx) ctx = new AudioCtx();
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    return ctx;
+  }
+
+  function woodTap(audioCtx, startTime, freq = 195, gainVal = 0.28, decay = 0.065) {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freq, startTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.42, startTime + decay);
+    g.gain.setValueAtTime(gainVal, startTime);
+    g.gain.exponentialRampToValueAtTime(0.001, startTime + decay);
+    osc.connect(g).connect(audioCtx.destination);
+    osc.start(startTime);
+    osc.stop(startTime + decay + 0.01);
+
+    const bufSize = Math.floor(audioCtx.sampleRate * 0.018);
+    const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.28));
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buf;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = freq * 4.5;
+    filter.Q.value = 1.2;
+    const ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(gainVal * 0.65, startTime);
+    ng.gain.exponentialRampToValueAtTime(0.001, startTime + 0.02);
+    noise.connect(filter).connect(ng).connect(audioCtx.destination);
+    noise.start(startTime);
+  }
+
+  function play(type) {
+    const audioCtx = getCtx();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+
+    if (type === "castle") {
+      woodTap(audioCtx, now, 185, 0.28, 0.065);
+      woodTap(audioCtx, now + 0.085, 225, 0.24, 0.06);
+    } else if (type === "capture") {
+      woodTap(audioCtx, now, 280, 0.36, 0.08);
+      woodTap(audioCtx, now + 0.015, 130, 0.24, 0.075);
+    } else if (type === "check" || type === "checkmate") {
+      woodTap(audioCtx, now, 220, 0.28, 0.065);
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(type === "checkmate" ? 660 : 520, now + 0.02);
+      if (type === "checkmate") {
+        osc.frequency.setValueAtTime(880, now + 0.11);
+      }
+      g.gain.setValueAtTime(0.14, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + (type === "checkmate" ? 0.32 : 0.18));
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now + 0.02);
+      osc.stop(now + 0.35);
+    } else {
+      woodTap(audioCtx, now, 195, 0.26, 0.06);
+    }
+  }
+
+  function classifySan(san) {
+    if (!san) return "move";
+    if (san.includes("#")) return "checkmate";
+    if (san.includes("+")) return "check";
+    if (san.startsWith("O-O")) return "castle";
+    if (san.includes("x")) return "capture";
+    return "move";
+  }
+
+  return {
+    play,
+    playForSan: (san) => play(classifySan(san)),
+    isMuted: () => muted,
+    toggleMute: () => {
+      muted = !muted;
+      localStorage.setItem("gambit_muted", muted ? "1" : "0");
+      return muted;
+    },
+  };
+})();
+
+const CASTLE_ROOK_MOVES = {
+  e1g1: ["h1", "f1"],
+  e1c1: ["a1", "d1"],
+  e8g8: ["h8", "f8"],
+  e8c8: ["a8", "d8"],
 };
 
 let arrowIdSeq = 0;
@@ -196,6 +301,7 @@ class ChessReplay {
             <button type="button" class="ctrl-btn" data-act="next" title="Próximo">${CTRL_ICONS.next}</button>
             <button type="button" class="ctrl-btn" data-act="last" title="Final">${CTRL_ICONS.last}</button>
             <button type="button" class="ctrl-btn" data-act="flip" title="Inverter tabuleiro">${CTRL_ICONS.flip}</button>
+            <button type="button" class="ctrl-btn" data-act="sound" title="Ativar/Silenciar sons">${ChessSounds.isMuted() ? CTRL_ICONS.soundOff : CTRL_ICONS.soundOn}</button>
             ${expandBtnHtml}
           </div>
         </div>
@@ -228,6 +334,10 @@ class ChessReplay {
         else if (act === "flip") {
           this.flipped = !this.flipped;
           this.render();
+        } else if (act === "sound") {
+          const isMuted = ChessSounds.toggleMute();
+          btn.innerHTML = isMuted ? CTRL_ICONS.soundOff : CTRL_ICONS.soundOn;
+          if (!isMuted) ChessSounds.play("move");
         } else if (act === "expand" && this.onExpand) {
           this.stopPlay();
           this.onExpand(this);
@@ -273,9 +383,9 @@ class ChessReplay {
       const chess = this._getChessInstance();
       if (!chess) return;
 
-      // If user clicked a legal destination for an already selected piece -> move it!
+      // If user clicked a legal destination for an already selected piece -> move it with smooth animation!
       if (this.selectedSq && this.legalTargets.includes(sq)) {
-        this._trySimMove(this.selectedSq, sq);
+        this._trySimMove(this.selectedSq, sq, true);
         return;
       }
 
@@ -325,7 +435,7 @@ class ChessReplay {
         const targetSq = targetSqEl ? targetSqEl.dataset.sq : null;
 
         if (targetSq && targetSq !== sq && this.legalTargets.includes(targetSq)) {
-          this._trySimMove(sq, targetSq);
+          this._trySimMove(sq, targetSq, false);
         }
       };
 
@@ -334,7 +444,54 @@ class ChessReplay {
     });
   }
 
-  async _trySimMove(fromSq, toSq) {
+  _buildAnimForUci(uci, san, reverse = false) {
+    if (!uci || uci.length < 4) return null;
+    const fromSq = uci.slice(0, 2);
+    const toSq = uci.slice(2, 4);
+    const isCastle = typeof san === "string" && san.startsWith("O-O");
+    const rookPair = isCastle ? CASTLE_ROOK_MOVES[uci.slice(0, 4)] : null;
+    const legs = [];
+    if (reverse) {
+      legs.push({ fromSq: toSq, toSq: fromSq });
+      if (rookPair) legs.push({ fromSq: rookPair[1], toSq: rookPair[0] });
+    } else {
+      legs.push({ fromSq, toSq });
+      if (rookPair) legs.push({ fromSq: rookPair[0], toSq: rookPair[1] });
+    }
+    return legs;
+  }
+
+  _animateLegs(legs) {
+    if (!legs || !legs.length) return;
+    const boardRect = this.boardEl.getBoundingClientRect();
+    const sqSize = boardRect.width / 8;
+    if (!sqSize) return;
+
+    legs.forEach(({ fromSq, toSq }) => {
+      const targetEl = this.boardEl.querySelector(`.sq[data-sq="${toSq}"]`);
+      if (!targetEl) return;
+      const svg = targetEl.querySelector(".chess-piece-svg");
+      if (!svg) return;
+
+      const a = squareToGrid(fromSq, this.flipped);
+      const b = squareToGrid(toSq, this.flipped);
+      const dx = (a.col - b.col) * sqSize;
+      const dy = (a.row - b.row) * sqSize;
+
+      targetEl.classList.add("sq-animating");
+      svg.style.transition = "none";
+      svg.style.transform = `translate(${dx}px, ${dy}px)`;
+      void svg.getBoundingClientRect();
+      svg.style.transition = "transform 190ms cubic-bezier(0.22, 1, 0.36, 1)";
+      svg.style.transform = "translate(0px, 0px)";
+
+      setTimeout(() => {
+        targetEl.classList.remove("sq-animating");
+      }, 210);
+    });
+  }
+
+  async _trySimMove(fromSq, toSq, animate = true) {
     const chess = this._getChessInstance();
     if (!chess) return;
 
@@ -361,7 +518,9 @@ class ChessReplay {
     this.simCursor = this.simLine.length - 1;
     this.selectedSq = null;
     this.legalTargets = [];
-    this.render();
+
+    ChessSounds.playForSan(result.san);
+    this.render(animate ? this._buildAnimForUci(uci, result.san, false) : null);
 
     // Live Stockfish evaluation of the simulated position
     try {
@@ -390,12 +549,18 @@ class ChessReplay {
     this.selectedSq = null;
     this.legalTargets = [];
     if (this.simCursor > 0) {
+      const leaving = this.simLine[this.simCursor];
       this.simCursor -= 1;
-      this.render();
+      ChessSounds.play("move");
+      this.render(this._buildAnimForUci(leaving.uci, leaving.san, true));
       return;
     }
     if (this.simCursor === 0) {
-      this.exitSimulation();
+      const leaving = this.simLine[0];
+      this.simLine = [];
+      this.simCursor = -1;
+      ChessSounds.play("move");
+      this.render(this._buildAnimForUci(leaving.uci, leaving.san, true));
       return;
     }
     this.goToPly(this.plyIndex - 1);
@@ -407,7 +572,9 @@ class ChessReplay {
     this.legalTargets = [];
     if (this.simCursor >= 0 && this.simCursor < this.simLine.length - 1) {
       this.simCursor += 1;
-      this.render();
+      const entering = this.simLine[this.simCursor];
+      ChessSounds.playForSan(entering.san);
+      this.render(this._buildAnimForUci(entering.uci, entering.san, false));
       return;
     }
     if (this.simCursor >= 0) return;
@@ -446,12 +613,28 @@ class ChessReplay {
   }
 
   goToPly(target) {
+    const prevPly = this.plyIndex;
+    const clamped = Math.max(0, Math.min(this.moves.length, target));
     this.simLine = [];
     this.simCursor = -1;
     this.selectedSq = null;
     this.legalTargets = [];
-    this.plyIndex = Math.max(0, Math.min(this.moves.length, target));
-    this.render();
+    this.plyIndex = clamped;
+
+    let animLegs = null;
+    if (clamped === prevPly + 1 && this.moves[clamped - 1]) {
+      const m = this.moves[clamped - 1];
+      animLegs = this._buildAnimForUci(m.uci, m.san, false);
+      ChessSounds.playForSan(m.san);
+    } else if (clamped === prevPly - 1 && this.moves[prevPly - 1]) {
+      const m = this.moves[prevPly - 1];
+      animLegs = this._buildAnimForUci(m.uci, m.san, true);
+      ChessSounds.play("move");
+    } else if (clamped !== prevPly && clamped > 0 && this.moves[clamped - 1]) {
+      ChessSounds.playForSan(this.moves[clamped - 1].san);
+    }
+
+    this.render(animLegs);
   }
 
   togglePlay() {
@@ -469,8 +652,7 @@ class ChessReplay {
         this.stopPlay();
         return;
       }
-      this.plyIndex += 1;
-      this.render();
+      this.goToPly(this.plyIndex + 1);
     }, 850);
   }
 
@@ -484,7 +666,7 @@ class ChessReplay {
     }
   }
 
-  render() {
+  render(animLegs = null) {
     const inSim = this.simCursor >= 0 && Boolean(this.simLine[this.simCursor]);
     const simMove = inSim ? this.simLine[this.simCursor] : null;
     const gameMove = this.plyIndex > 0 ? this.moves[this.plyIndex - 1] : null;
@@ -527,6 +709,9 @@ class ChessReplay {
       }
     }
     this.boardEl.innerHTML = squaresHtml;
+    if (animLegs) {
+      this._animateLegs(animLegs);
+    }
 
     // Arrows:
     // - In simulation: show Stockfish's recommended reply for the simulated position (teal-green arrow)

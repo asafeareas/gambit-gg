@@ -1120,14 +1120,25 @@ code {
 
 .replay-controls {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 4px;
   margin-top: 7px;
   width: 296px;
 }
 
 .replay-controls.has-expand {
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(8, 1fr);
+}
+
+.sq-animating {
+  z-index: 20;
+}
+
+.chess-piece-svg {
+  width: 90%;
+  height: 90%;
+  display: block;
+  will-change: transform;
 }
 
 .sq {
