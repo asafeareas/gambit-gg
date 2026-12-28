@@ -402,6 +402,48 @@ function renderMatchList() {
     .join("");
 }
 
+let activeModalReplay = null;
+
+function closeReplayModal() {
+  const modal = document.getElementById("replayModal");
+  if (activeModalReplay) {
+    activeModalReplay.stopPlay();
+    activeModalReplay = null;
+  }
+  modal.classList.add("hidden");
+  document.getElementById("replayModalBody").innerHTML = "";
+}
+
+function openReplayModal(data, startPly, flipped, gameUrl) {
+  const modal = document.getElementById("replayModal");
+  const body = document.getElementById("replayModalBody");
+  const link = document.getElementById("replayModalLink");
+  link.href = gameUrl;
+  link.innerHTML = `Abrir no Chess.com ${ICONS.external(12)}`;
+
+  modal.classList.remove("hidden");
+  body.innerHTML = `<div class="modal-replay-mount"></div>`;
+  activeModalReplay = new window.ChessReplay(body.querySelector(".modal-replay-mount"), data, {
+    isModal: true,
+    startPly,
+    flipped,
+  });
+}
+
+document.getElementById("replayModalClose")?.addEventListener("click", closeReplayModal);
+document.getElementById("replayModalBackdrop")?.addEventListener("click", closeReplayModal);
+document.addEventListener("keydown", (e) => {
+  if (!activeModalReplay) return;
+  if (e.key === "Escape") closeReplayModal();
+  else if (e.key === "ArrowLeft") {
+    e.preventDefault();
+    activeModalReplay.stepBack();
+  } else if (e.key === "ArrowRight") {
+    e.preventDefault();
+    activeModalReplay.stepForward();
+  }
+});
+
 window.toggleMatchDetail = async function (btn, encodedUrl) {
   const card = btn.closest(".match-card");
   const panel = card.querySelector(".match-expand");
@@ -426,7 +468,10 @@ window.toggleMatchDetail = async function (btn, encodedUrl) {
   const headerHtml = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
       <strong style="font-size:12px;text-transform:uppercase;letter-spacing:0.03em;color:var(--text-cream);">Replay Interativo da Partida</strong>
-      <a class="link-btn" href="${gameUrl}" target="_blank" rel="noopener">Abrir no Chess.com ${ICONS.external(12)}</a>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button type="button" class="btn btn-secondary btn-open-fullscreen" style="padding:4px 10px;font-size:11.5px;">Tela Cheia</button>
+        <a class="link-btn" href="${gameUrl}" target="_blank" rel="noopener">Abrir no Chess.com ${ICONS.external(12)}</a>
+      </div>
     </div>
     <div class="replay-mount"></div>`;
 
@@ -475,8 +520,18 @@ window.toggleMatchDetail = async function (btn, encodedUrl) {
   panel.innerHTML = headerHtml + errorsHtml;
 
   if (moves.length && window.ChessReplay) {
-    const replay = new window.ChessReplay(panel.querySelector(".replay-mount"), data);
+    const replay = new window.ChessReplay(panel.querySelector(".replay-mount"), data, {
+      onExpand: (instance) => openReplayModal(data, instance.plyIndex, instance.flipped, gameUrl),
+    });
     panel._replay = replay;
+
+    const fsBtn = panel.querySelector(".btn-open-fullscreen");
+    if (fsBtn) {
+      fsBtn.addEventListener("click", () => {
+        replay.stopPlay();
+        openReplayModal(data, replay.plyIndex, replay.flipped, gameUrl);
+      });
+    }
 
     panel.querySelectorAll("[data-jump-ply]").forEach((row) => {
       row.addEventListener("click", () => {

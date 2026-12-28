@@ -23,8 +23,8 @@ from gambit_gg.analysis.metrics import (
     get_time_trouble_summary,
     get_worst_blunders,
 )
-from gambit_gg.analysis.stockfish_eval import evaluate_player_games
-from gambit_gg.config import CHESS_COM_USERNAME, DUCKDB_PATH, STOCKFISH_DEPTH
+from gambit_gg.analysis.stockfish_eval import evaluate_player_games, score_to_cp
+from gambit_gg.config import CHESS_COM_USERNAME, DUCKDB_PATH, STOCKFISH_DEPTH, STOCKFISH_PATH
 from gambit_gg.ingestion.chess_com import get_player_profile as fetch_chess_com_profile
 from gambit_gg.ingestion.pipeline import sync_player_games
 from gambit_gg.ingestion.storage import GambitStore
@@ -186,6 +186,42 @@ def get_game_details(game_url: str = Query(...)) -> dict[str, Any]:
         "initial_fen": replay["initial_fen"],
         "moves": replay["moves"],
         "errors": _df_to_records(details_df),
+    }
+
+
+@app.get("/api/position/evaluate")
+def evaluate_single_position(
+    fen: str = Query(...),
+    depth: int = Query(10, ge=4, le=16),
+) -> dict[str, Any]:
+    """Evaluate a single simulated FEN position live with local Stockfish."""
+    import chess
+    import chess.engine
+
+    try:
+        board = chess.Board(fen)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="FEN inválido.") from exc
+
+    if board.is_checkmate():
+        winner_cp = -1000 if board.turn == chess.WHITE else 1000
+        return {"eval_white_cp": winner_cp, "best_move_uci": None, "status": "checkmate"}
+    if board.is_stalemate() or board.is_insufficient_material():
+        return {"eval_white_cp": 0, "best_move_uci": None, "status": "draw"}
+
+    if not STOCKFISH_PATH or not Path(STOCKFISH_PATH).exists():
+        return {"eval_white_cp": None, "best_move_uci": None, "status": "no_engine"}
+
+    with chess.engine.SimpleEngine.popen_uci(STOCKFISH_PATH) as engine:
+        info = engine.analyse(board, chess.engine.Limit(depth=depth))
+        eval_white_cp = score_to_cp(info["score"], chess.WHITE)
+        pv = info.get("pv")
+        best_move_uci = pv[0].uci() if pv else None
+
+    return {
+        "eval_white_cp": eval_white_cp,
+        "best_move_uci": best_move_uci,
+        "status": "ok",
     }
 
 

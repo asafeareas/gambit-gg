@@ -1,4 +1,4 @@
-/* Interactive Chessboard Replay Component for gambit.gg */
+/* Interactive Chessboard Replay & Free Simulation Component for gambit.gg */
 
 const PIECE_SVGS = (() => {
   const wFill = "#f7f6f2";
@@ -39,7 +39,11 @@ const CTRL_ICONS = {
   next: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6l-6 6"/></svg>`,
   last: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6v12"/><path d="M7 6l6 6l-6 6"/></svg>`,
   flip: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4l-4 4"/><path d="M21 7h-11a4 4 0 0 0 -4 4"/><path d="M7 21l-4 -4l4 -4"/><path d="M3 17h11a4 4 0 0 0 4 -4"/></svg>`,
+  expand: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21h-6v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7 -7"/></svg>`,
+  reset: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg>`,
 };
+
+let arrowIdSeq = 0;
 
 function parseFenBoard(fen) {
   const boardPart = (fen || "").split(" ")[0];
@@ -59,31 +63,102 @@ function parseFenBoard(fen) {
   return grid;
 }
 
-function squareToCoords(sq, flipped) {
-  const file = sq.charCodeAt(0) - 97; // 0..7 (a..h)
-  const rank = 8 - Number(sq[1]); // 0..7 (8..1)
+function squareToGrid(sq, flipped) {
+  const file = sq.charCodeAt(0) - 97;
+  const rank = 8 - Number(sq[1]);
   const col = flipped ? 7 - file : file;
   const row = flipped ? 7 - rank : rank;
-  return { x: col * 12.5 + 6.25, y: row * 12.5 + 6.25 };
+  return { col, row, x: col * 12.5 + 6.25, y: row * 12.5 + 6.25 };
+}
+
+/**
+ * Draw Chess.com-style arrows:
+ * - Knight moves (2x1 or 1x2) render as crisp L-shaped orthogonal paths!
+ * - Straight/diagonal moves render as clean slightly-inset arrows.
+ */
+function buildArrowSvg(fromSq, toSq, flipped, color = "rgba(129, 182, 76, 0.88)") {
+  if (!fromSq || !toSq || fromSq === toSq) return "";
+  const a = squareToGrid(fromSq, flipped);
+  const b = squareToGrid(toSq, flipped);
+  const dx = b.col - a.col;
+  const dy = b.row - a.row;
+  const id = `arr-${++arrowIdSeq}`;
+
+  const marker = `
+    <defs>
+      <marker id="${id}" markerWidth="3.6" markerHeight="3.6" refX="2.2" refY="1.8" orient="auto">
+        <polygon points="0 0, 3.6 1.8, 0 3.6" fill="${color}" />
+      </marker>
+    </defs>`;
+
+  const isKnight =
+    (Math.abs(dx) === 2 && Math.abs(dy) === 1) ||
+    (Math.abs(dx) === 1 && Math.abs(dy) === 2);
+
+  if (isKnight) {
+    // Move 2 squares along the long axis first, then 1 square perpendicular (classic L-shape)
+    const elbowX = Math.abs(dx) === 2 ? b.x : a.x;
+    const elbowY = Math.abs(dy) === 2 ? b.y : a.y;
+    // Shorten final tip slightly so arrowhead lands cleanly inside target square
+    const endX = b.x - Math.sign(b.x - elbowX) * 2.1;
+    const endY = b.y - Math.sign(b.y - elbowY) * 2.1;
+    const startX = a.x + Math.sign(elbowX - a.x) * 1.4;
+    const startY = a.y + Math.sign(elbowY - a.y) * 1.4;
+
+    return `${marker}
+      <path d="M ${startX} ${startY} L ${elbowX} ${elbowY} L ${endX} ${endY}"
+            fill="none" stroke="${color}" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round"
+            marker-end="url(#${id})" />`;
+  }
+
+  const vx = b.x - a.x;
+  const vy = b.y - a.y;
+  const len = Math.hypot(vx, vy) || 1;
+  const ux = vx / len;
+  const uy = vy / len;
+  const x1 = a.x + ux * 1.6;
+  const y1 = a.y + uy * 1.6;
+  const x2 = b.x - ux * 2.4;
+  const y2 = b.y - uy * 2.4;
+
+  return `${marker}
+    <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
+          stroke="${color}" stroke-width="2.6" stroke-linecap="round"
+          marker-end="url(#${id})" />`;
 }
 
 class ChessReplay {
-  constructor(container, data) {
+  constructor(container, data, options = {}) {
     this.container = container;
+    this.data = data;
     this.initialFen = data.initial_fen;
     this.moves = data.moves || [];
     this.playerColor = data.player_color || "white";
-    this.flipped = this.playerColor === "black";
-    this.plyIndex = this.moves.length > 0 ? 0 : 0; // 0 = starting position, 1..N = after ply k
+    this.flipped = options.flipped ?? this.playerColor === "black";
+    this.plyIndex = options.startPly ?? 0;
+    this.isModal = Boolean(options.isModal);
+    this.onExpand = options.onExpand || null;
     this.timer = null;
+
+    // Free-form simulation state (branching off any ply)
+    this.simLine = []; // [{ fen, uci, san, eval_white_cp, best_move_uci }]
+    this.simCursor = -1; // -1 = on main game line; 0..simLine.length-1 = inside variation
+    this.selectedSq = null;
+    this.legalTargets = [];
+    this.dragState = null;
 
     this._buildShell();
     this.render();
   }
 
   _buildShell() {
+    const expandBtnHtml = !this.isModal && this.onExpand
+      ? `<button type="button" class="ctrl-btn ctrl-expand" data-act="expand" title="Abrir em tela cheia">${CTRL_ICONS.expand}</button>`
+      : "";
+
     this.container.innerHTML = `
-      <div class="replay-layout">
+      <div class="replay-layout ${this.isModal ? "replay-layout-modal" : ""}">
         <div class="replay-board-col">
           <div class="board-with-eval">
             <div class="eval-bar" title="Avaliação Stockfish">
@@ -95,17 +170,19 @@ class ChessReplay {
               <svg class="chess-arrow-layer" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
             </div>
           </div>
-          <div class="replay-controls">
+          <div class="replay-controls ${expandBtnHtml ? "has-expand" : ""}">
             <button type="button" class="ctrl-btn" data-act="first" title="Início">${CTRL_ICONS.first}</button>
             <button type="button" class="ctrl-btn" data-act="prev" title="Anterior">${CTRL_ICONS.prev}</button>
             <button type="button" class="ctrl-btn ctrl-play" data-act="play" title="Play / Pause">${CTRL_ICONS.play}</button>
             <button type="button" class="ctrl-btn" data-act="next" title="Próximo">${CTRL_ICONS.next}</button>
             <button type="button" class="ctrl-btn" data-act="last" title="Final">${CTRL_ICONS.last}</button>
             <button type="button" class="ctrl-btn" data-act="flip" title="Inverter tabuleiro">${CTRL_ICONS.flip}</button>
+            ${expandBtnHtml}
           </div>
         </div>
         <div class="replay-moves-col">
           <div class="replay-status-bar"></div>
+          <div class="sim-banner hidden"></div>
           <div class="replay-move-list"></div>
         </div>
       </div>
@@ -116,6 +193,7 @@ class ChessReplay {
     this.evalFillEl = this.container.querySelector(".eval-bar-fill");
     this.evalLabelEl = this.container.querySelector(".eval-bar-label");
     this.statusEl = this.container.querySelector(".replay-status-bar");
+    this.simBannerEl = this.container.querySelector(".sim-banner");
     this.moveListEl = this.container.querySelector(".replay-move-list");
     this.playBtn = this.container.querySelector('[data-act="play"]');
 
@@ -123,18 +201,186 @@ class ChessReplay {
       btn.addEventListener("click", () => {
         const act = btn.dataset.act;
         if (act === "first") this.goToPly(0);
-        else if (act === "prev") this.goToPly(this.plyIndex - 1);
-        else if (act === "next") this.goToPly(this.plyIndex + 1);
+        else if (act === "prev") this.stepBack();
+        else if (act === "next") this.stepForward();
         else if (act === "last") this.goToPly(this.moves.length);
         else if (act === "play") this.togglePlay();
         else if (act === "flip") {
           this.flipped = !this.flipped;
           this.render();
+        } else if (act === "expand" && this.onExpand) {
+          this.stopPlay();
+          this.onExpand(this);
         }
       });
     });
 
+    this._bindBoardInteractions();
     this._renderMoveList();
+  }
+
+  _currentFen() {
+    if (this.simCursor >= 0 && this.simLine[this.simCursor]) {
+      return this.simLine[this.simCursor].fen;
+    }
+    const move = this.plyIndex > 0 ? this.moves[this.plyIndex - 1] : null;
+    return move ? move.fen_after : this.initialFen;
+  }
+
+  _getChessInstance() {
+    if (typeof window.Chess !== "function") return null;
+    return new window.Chess(this._currentFen());
+  }
+
+  _bindBoardInteractions() {
+    this.boardEl.addEventListener("pointerdown", (e) => {
+      const sqEl = e.target.closest(".sq");
+      if (!sqEl) return;
+      const sq = sqEl.dataset.sq;
+      if (!sq) return;
+
+      const chess = this._getChessInstance();
+      if (!chess) return;
+
+      // If user clicked a legal destination for an already selected piece -> move it!
+      if (this.selectedSq && this.legalTargets.includes(sq)) {
+        this._trySimMove(this.selectedSq, sq);
+        return;
+      }
+
+      const piece = chess.get(sq);
+      if (!piece || piece.color !== chess.turn()) {
+        this.selectedSq = null;
+        this.legalTargets = [];
+        this.render();
+        return;
+      }
+
+      this.stopPlay();
+      const legal = chess.moves({ square: sq, verbose: true });
+      this.selectedSq = sq;
+      this.legalTargets = legal.map((m) => m.to);
+      this.render();
+
+      // Start drag ghost
+      const pieceKey = piece.color === "w" ? piece.type.toUpperCase() : piece.type;
+      const ghost = document.createElement("div");
+      ghost.className = "drag-piece-ghost";
+      ghost.innerHTML = PIECE_SVGS[pieceKey] || "";
+      ghost.style.left = `${e.clientX}px`;
+      ghost.style.top = `${e.clientY}px`;
+      document.body.appendChild(ghost);
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      let moved = false;
+
+      const onMove = (ev) => {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) {
+          moved = true;
+        }
+        ghost.style.left = `${ev.clientX}px`;
+        ghost.style.top = `${ev.clientY}px`;
+      };
+
+      const onUp = (ev) => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        ghost.remove();
+
+        if (!moved) return; // keep selected for click-to-move
+        const elBelow = document.elementFromPoint(ev.clientX, ev.clientY);
+        const targetSqEl = elBelow ? elBelow.closest(".sq") : null;
+        const targetSq = targetSqEl ? targetSqEl.dataset.sq : null;
+
+        if (targetSq && targetSq !== sq && this.legalTargets.includes(targetSq)) {
+          this._trySimMove(sq, targetSq);
+        }
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    });
+  }
+
+  async _trySimMove(fromSq, toSq) {
+    const chess = this._getChessInstance();
+    if (!chess) return;
+
+    const result = chess.move({ from: fromSq, to: toSq, promotion: "q" });
+    if (!result) return;
+
+    const newFen = chess.fen();
+    const uci = `${fromSq}${toSq}${result.promotion || ""}`;
+
+    // If we branched from mid-simulation, truncate forward simulated moves
+    if (this.simCursor < this.simLine.length - 1) {
+      this.simLine = this.simLine.slice(0, this.simCursor + 1);
+    }
+
+    const entry = {
+      fen: newFen,
+      uci,
+      san: result.san,
+      eval_white_cp: null,
+      best_move_uci: null,
+      evaluating: true,
+    };
+    this.simLine.push(entry);
+    this.simCursor = this.simLine.length - 1;
+    this.selectedSq = null;
+    this.legalTargets = [];
+    this.render();
+
+    // Live Stockfish evaluation of the simulated position
+    try {
+      const resp = await fetch(`/api/position/evaluate?fen=${encodeURIComponent(newFen)}&depth=10`);
+      if (resp.ok) {
+        const evalData = await resp.json();
+        entry.eval_white_cp = evalData.eval_white_cp;
+        entry.best_move_uci = evalData.best_move_uci;
+      }
+    } finally {
+      entry.evaluating = false;
+      this.render();
+    }
+  }
+
+  exitSimulation() {
+    this.simLine = [];
+    this.simCursor = -1;
+    this.selectedSq = null;
+    this.legalTargets = [];
+    this.render();
+  }
+
+  stepBack() {
+    this.stopPlay();
+    this.selectedSq = null;
+    this.legalTargets = [];
+    if (this.simCursor > 0) {
+      this.simCursor -= 1;
+      this.render();
+      return;
+    }
+    if (this.simCursor === 0) {
+      this.exitSimulation();
+      return;
+    }
+    this.goToPly(this.plyIndex - 1);
+  }
+
+  stepForward() {
+    this.stopPlay();
+    this.selectedSq = null;
+    this.legalTargets = [];
+    if (this.simCursor >= 0 && this.simCursor < this.simLine.length - 1) {
+      this.simCursor += 1;
+      this.render();
+      return;
+    }
+    if (this.simCursor >= 0) return;
+    this.goToPly(this.plyIndex + 1);
   }
 
   _renderMoveList() {
@@ -169,8 +415,11 @@ class ChessReplay {
   }
 
   goToPly(target) {
-    const clamped = Math.max(0, Math.min(this.moves.length, target));
-    this.plyIndex = clamped;
+    this.simLine = [];
+    this.simCursor = -1;
+    this.selectedSq = null;
+    this.legalTargets = [];
+    this.plyIndex = Math.max(0, Math.min(this.moves.length, target));
     this.render();
   }
 
@@ -179,6 +428,7 @@ class ChessReplay {
       this.stopPlay();
       return;
     }
+    if (this.simCursor >= 0) this.exitSimulation();
     if (this.plyIndex >= this.moves.length) {
       this.plyIndex = 0;
     }
@@ -204,12 +454,16 @@ class ChessReplay {
   }
 
   render() {
-    const move = this.plyIndex > 0 ? this.moves[this.plyIndex - 1] : null;
-    const fen = move ? move.fen_after : this.initialFen;
+    const inSim = this.simCursor >= 0 && Boolean(this.simLine[this.simCursor]);
+    const simMove = inSim ? this.simLine[this.simCursor] : null;
+    const gameMove = this.plyIndex > 0 ? this.moves[this.plyIndex - 1] : null;
+
+    const fen = this._currentFen();
     const grid = parseFenBoard(fen);
 
-    const fromSq = move && move.uci ? move.uci.slice(0, 2) : null;
-    const toSq = move && move.uci ? move.uci.slice(2, 4) : null;
+    const activeUci = inSim ? simMove.uci : gameMove?.uci;
+    const fromSq = activeUci ? activeUci.slice(0, 2) : null;
+    const toSq = activeUci ? activeUci.slice(2, 4) : null;
     const files = "abcdefgh";
 
     let squaresHtml = "";
@@ -221,70 +475,115 @@ class ChessReplay {
         const isLight = (boardRow + boardCol) % 2 === 0;
         const piece = grid[boardRow][boardCol];
         const isHl = sqName === fromSq || sqName === toSq;
+        const isSel = sqName === this.selectedSq;
+        const isLegal = this.legalTargets.includes(sqName);
         const errCls =
-          sqName === toSq && move?.error_type === "blunder"
+          !inSim && sqName === toSq && gameMove?.error_type === "blunder"
             ? " sq-blunder"
-            : sqName === toSq && move?.error_type === "mistake"
+            : !inSim && sqName === toSq && gameMove?.error_type === "mistake"
               ? " sq-mistake"
               : "";
 
         const rankLabel = c === 0 ? `<span class="coord-rank">${8 - boardRow}</span>` : "";
         const fileLabel = r === 7 ? `<span class="coord-file">${files[boardCol]}</span>` : "";
+        const legalMarker = isLegal
+          ? `<span class="${piece ? "legal-ring" : "legal-dot"}"></span>`
+          : "";
 
-        squaresHtml += `<div class="sq ${isLight ? "sq-light" : "sq-dark"}${isHl ? " sq-hl" : ""}${errCls}">
-          ${rankLabel}${fileLabel}${piece ? PIECE_SVGS[piece] || "" : ""}
+        squaresHtml += `<div class="sq ${isLight ? "sq-light" : "sq-dark"}${isHl ? " sq-hl" : ""}${isSel ? " sq-selected" : ""}${errCls}" data-sq="${sqName}">
+          ${rankLabel}${fileLabel}${legalMarker}${piece ? PIECE_SVGS[piece] || "" : ""}
         </div>`;
       }
     }
     this.boardEl.innerHTML = squaresHtml;
 
-    // Best-move arrow for blunders/mistakes
-    if (move && move.best_move_uci && move.best_move_uci.length >= 4 && ["blunder", "mistake"].includes(move.error_type)) {
-      const aFrom = squareToCoords(move.best_move_uci.slice(0, 2), this.flipped);
-      const aTo = squareToCoords(move.best_move_uci.slice(2, 4), this.flipped);
-      this.arrowEl.innerHTML = `
-        <defs>
-          <marker id="sf-head-${this.plyIndex}" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto">
-            <polygon points="0 0, 4 2, 0 4" fill="rgba(129, 182, 76, 0.9)" />
-          </marker>
-        </defs>
-        <line x1="${aFrom.x}" y1="${aFrom.y}" x2="${aTo.x}" y2="${aTo.y}"
-              stroke="rgba(129, 182, 76, 0.85)" stroke-width="2.4" stroke-linecap="round"
-              marker-end="url(#sf-head-${this.plyIndex})" />`;
+    // Arrows:
+    // - In simulation: show Stockfish's recommended reply for the simulated position (teal-green arrow)
+    // - In real game: show Stockfish's best move arrow (L-shaped for knights!) when blunder/mistake
+    if (inSim && simMove.best_move_uci && simMove.best_move_uci.length >= 4) {
+      this.arrowEl.innerHTML = buildArrowSvg(
+        simMove.best_move_uci.slice(0, 2),
+        simMove.best_move_uci.slice(2, 4),
+        this.flipped,
+        "rgba(38, 194, 163, 0.88)"
+      );
+    } else if (
+      !inSim &&
+      gameMove &&
+      gameMove.best_move_uci &&
+      gameMove.best_move_uci.length >= 4 &&
+      ["blunder", "mistake"].includes(gameMove.error_type)
+    ) {
+      this.arrowEl.innerHTML = buildArrowSvg(
+        gameMove.best_move_uci.slice(0, 2),
+        gameMove.best_move_uci.slice(2, 4),
+        this.flipped,
+        "rgba(129, 182, 76, 0.9)"
+      );
     } else {
       this.arrowEl.innerHTML = "";
     }
 
-    // Eval bar (convert player perspective eval_after_cp to White % for standard eval bar)
-    let whiteCp = 0;
-    if (move && move.eval_after_cp != null) {
-      whiteCp = this.playerColor === "white" ? move.eval_after_cp : -move.eval_after_cp;
+    // Eval bar
+    let whiteCp = null;
+    if (inSim) {
+      whiteCp = simMove.eval_white_cp;
+    } else if (gameMove && gameMove.eval_after_cp != null) {
+      whiteCp = this.playerColor === "white" ? gameMove.eval_after_cp : -gameMove.eval_after_cp;
     }
-    const clamped = Math.max(-600, Math.min(600, whiteCp));
+    const clamped = whiteCp != null ? Math.max(-600, Math.min(600, whiteCp)) : 0;
     const whitePct = 50 + (clamped / 600) * 45;
     this.evalFillEl.style.height = `${whitePct.toFixed(1)}%`;
-    this.evalLabelEl.textContent = move && move.eval_after_cp != null ? (whiteCp >= 0 ? "+" : "") + (whiteCp / 100).toFixed(1) : "0.0";
+    this.evalLabelEl.textContent =
+      whiteCp != null ? (whiteCp >= 0 ? "+" : "") + (whiteCp / 100).toFixed(1) : "0.0";
+
+    // Simulation banner
+    if (inSim) {
+      const lineStr = this.simLine.slice(0, this.simCursor + 1).map((m) => m.san).join(" ");
+      this.simBannerEl.classList.remove("hidden");
+      this.simBannerEl.innerHTML = `
+        <div style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;">
+          <span class="tag tag-warn">Simulação</span>
+          <span class="mono" style="font-size:11px;color:var(--text-cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${lineStr}</span>
+        </div>
+        <button type="button" class="sim-reset-btn">${CTRL_ICONS.reset} Voltar</button>`;
+      this.simBannerEl.querySelector(".sim-reset-btn").addEventListener("click", () => this.exitSimulation());
+    } else {
+      this.simBannerEl.classList.add("hidden");
+    }
 
     // Status bar
-    if (!move) {
+    if (inSim) {
+      const bestText = simMove.evaluating
+        ? `<span style="color:var(--text-muted);">Stockfish calculando...</span>`
+        : simMove.best_move_uci
+          ? `<span style="color:#6ee7d0;">Resposta SF: <code>${simMove.best_move_uci}</code></span>`
+          : "";
+      this.statusEl.innerHTML = `
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <strong class="mono">${simMove.san}</strong>
+          ${bestText}
+        </div>
+        <span class="mono" style="color:var(--text-muted);font-size:11px;">Livre</span>`;
+    } else if (!gameMove) {
       this.statusEl.innerHTML = `<span>Posição inicial</span><span class="mono" style="color:var(--text-muted)">0 / ${this.moves.length}</span>`;
     } else {
       let badge = "";
-      if (move.error_type === "blunder") {
-        badge = `<span class="tag tag-danger">Blunder -${(move.cp_loss / 100).toFixed(1)}</span>`;
-      } else if (move.error_type === "mistake") {
-        badge = `<span class="tag tag-warn">Erro -${(move.cp_loss / 100).toFixed(1)}</span>`;
-      } else if (move.error_type === "inaccuracy") {
+      if (gameMove.error_type === "blunder") {
+        badge = `<span class="tag tag-danger">Blunder -${(gameMove.cp_loss / 100).toFixed(1)}</span>`;
+      } else if (gameMove.error_type === "mistake") {
+        badge = `<span class="tag tag-warn">Erro -${(gameMove.cp_loss / 100).toFixed(1)}</span>`;
+      } else if (gameMove.error_type === "inaccuracy") {
         badge = `<span class="tag tag-info">Imprecisão</span>`;
       }
       const bestHint =
-        move.best_move_uci && ["blunder", "mistake"].includes(move.error_type)
-          ? ` <span style="color:#a9de72;">Melhor: <code>${move.best_move_uci}</code></span>`
+        gameMove.best_move_uci && ["blunder", "mistake"].includes(gameMove.error_type)
+          ? ` <span style="color:#a9de72;">Melhor: <code>${gameMove.best_move_uci}</code></span>`
           : "";
-      const clk = move.clock_sec != null ? `<span class="mono" style="color:var(--text-muted);">${move.clock_sec}s</span>` : "";
+      const clk = gameMove.clock_sec != null ? `<span class="mono" style="color:var(--text-muted);">${gameMove.clock_sec}s</span>` : "";
       this.statusEl.innerHTML = `
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <strong class="mono">${move.move_number}.${move.side === "black" ? ".." : ""} ${move.san}</strong>
+          <strong class="mono">${gameMove.move_number}.${gameMove.side === "black" ? ".." : ""} ${gameMove.san}</strong>
           ${badge}${bestHint}
         </div>
         ${clk}`;
@@ -292,7 +591,7 @@ class ChessReplay {
 
     // Active move highlight in move list
     this.moveListEl.querySelectorAll(".ml-btn").forEach((b) => {
-      const isActive = Number(b.dataset.ply) === this.plyIndex;
+      const isActive = !inSim && Number(b.dataset.ply) === this.plyIndex;
       b.classList.toggle("active", isActive);
       if (isActive) {
         b.scrollIntoView({ block: "nearest", behavior: "smooth" });
