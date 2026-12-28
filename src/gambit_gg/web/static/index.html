@@ -137,7 +137,7 @@
 
                 <div id="recentTopOpenings"></div>
 
-                <div id="recentQuickStats" style="border-left:1px solid var(--border-hairline); padding-left:12px;"></div>
+                <div id="recentQuickStats" class="recent-quick-stats"></div>
               </div>
             </div>
           </div>
@@ -176,7 +176,7 @@
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+      <div class="grid-charts-equal">
         <div class="card">
           <div class="card-header"><span>Taxa de Blunders por Fase (%)</span></div>
           <div class="card-body"><canvas id="phaseChart" height="180"></canvas></div>
@@ -187,7 +187,7 @@
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns: 1.3fr 1fr; gap: 12px; margin-bottom: 12px;">
+      <div class="grid-charts-wide">
         <div class="card">
           <div class="card-header">
             <span>Fatores de Risco de Blunder (LightGBM + SHAP)</span>
@@ -226,7 +226,7 @@
 
     <!-- TAB 3: OPENINGS & TILT -->
     <section id="tab-openings" class="tab-panel hidden">
-      <div style="display:grid; grid-template-columns: 1.2fr 1fr; gap: 12px; margin-bottom: 12px;">
+      <div class="grid-charts-tilt">
         <div class="card">
           <div class="card-header"><span>Detector de Tilt (Winrate por sequência anterior)</span></div>
           <div class="card-body"><canvas id="tiltChart" height="170"></canvas></div>

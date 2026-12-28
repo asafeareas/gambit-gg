@@ -364,8 +364,8 @@ function renderMatchList() {
             <div class="match-col match-center">
               <div class="match-opening-row">
                 ${pieceBadgeHtml(m.player_color, false)}
-                <div style="min-width:0;">
-                  <div style="font-weight:700;font-size:13px;color:var(--text-cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;" title="${m.opening_name}">
+                <div style="min-width:0; flex:1;">
+                  <div class="match-opening-title" title="${m.opening_name}">
                     ${m.opening_name}
                   </div>
                   <div class="match-sub">
@@ -457,14 +457,16 @@ window.toggleMatchDetail = async function (btn, encodedUrl) {
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:6px;">
           Lances críticos (clique na linha para saltar no tabuleiro)
         </div>
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Tipo</th><th>Lance</th><th>Fase</th><th>Jogado</th><th>Melhor (SF)</th><th>Impacto</th><th>Relógio</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tipo</th><th>Lance</th><th>Fase</th><th>Jogado</th><th>Melhor (SF)</th><th>Impacto</th><th>Relógio</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
       </div>`;
   } else {
     errorsHtml = `<div style="color:var(--text-muted);font-size:11.5px;">Sem avaliação Stockfish em cache para esta partida — você ainda pode navegar por todos os lances no tabuleiro acima.</div>`;

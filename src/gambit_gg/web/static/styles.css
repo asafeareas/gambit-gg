@@ -37,6 +37,7 @@
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
   background-color: var(--bg-page);
@@ -45,6 +46,7 @@ body {
   font-size: 13px;
   line-height: 1.48;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 .mono {
@@ -1021,14 +1023,16 @@ code {
 .eval-bar-label {
   position: absolute;
   bottom: 3px;
-  left: 0;
-  right: 0;
+  left: 1px;
+  right: 1px;
   text-align: center;
   font-family: var(--font-mono);
-  font-size: 8px;
-  font-weight: 700;
+  font-size: 7.5px;
+  font-weight: 800;
   color: #1c1a18;
-  mix-blend-mode: difference;
+  background: rgba(238, 238, 210, 0.85);
+  border-radius: 2px;
+  padding: 1px 0;
   pointer-events: none;
 }
 
@@ -1236,4 +1240,239 @@ code {
 
 .error-row-clickable:hover td {
   background: rgba(129, 182, 76, 0.08) !important;
+}
+
+/* Responsive Grids & Overflow Containers */
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.match-opening-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-cream);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.recent-quick-stats {
+  border-left: 1px solid var(--border-hairline);
+  padding-left: 12px;
+}
+
+.grid-charts-equal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.grid-charts-wide {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.grid-charts-tilt {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.grid-charts-equal > *,
+.grid-charts-wide > *,
+.grid-charts-tilt > *,
+.grid-2col > * {
+  min-width: 0;
+}
+
+/* Tablet Breakpoint (<= 960px) */
+@media (max-width: 960px) {
+  .grid-2col {
+    grid-template-columns: 1fr;
+  }
+
+  .grid-charts-equal,
+  .grid-charts-wide,
+  .grid-charts-tilt {
+    grid-template-columns: 1fr;
+  }
+
+  .opening-name {
+    max-width: 100%;
+  }
+
+  .hero-actions {
+    width: 100%;
+  }
+}
+
+/* Compact Tablet / Large Phone Breakpoint (<= 720px) */
+@media (max-width: 720px) {
+  .topbar-inner {
+    height: auto;
+    padding: 10px 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .search-box {
+    max-width: 100%;
+  }
+
+  .profile-tabs {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .profile-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .profile-tab {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .recent-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .recent-quick-stats {
+    border-left: none;
+    border-top: 1px solid var(--border-hairline);
+    padding-left: 0;
+    padding-top: 10px;
+  }
+
+  .filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filter-search {
+    width: 100%;
+  }
+
+  /* Fix Match Card stacking cleanly on mobile */
+  .match-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .match-col {
+    padding: 9px 12px;
+  }
+
+  .match-col:first-child {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-bottom: 1px solid var(--border-hairline);
+  }
+
+  .match-divider {
+    display: none;
+  }
+
+  .match-center {
+    border-left: none;
+    border-bottom: 1px solid var(--border-hairline);
+  }
+
+  .match-stats {
+    border-left: none;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .match-rail {
+    width: 100%;
+    height: 30px;
+    align-items: center;
+    padding-bottom: 0;
+    border-top: 1px solid var(--border-hairline);
+  }
+
+  /* Responsive Interactive Chessboard */
+  .replay-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .replay-board-col {
+    width: 100%;
+    max-width: 320px;
+    margin: 0 auto;
+  }
+
+  .board-with-eval {
+    width: 100%;
+  }
+
+  .chess-board-wrap {
+    width: calc(100% - 24px);
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+
+  .replay-controls {
+    width: 100%;
+  }
+
+  .replay-moves-col {
+    height: 220px;
+  }
+}
+
+/* Small Phone Breakpoint (<= 480px) */
+@media (max-width: 480px) {
+  .container,
+  .hero-inner {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .profile-identity {
+    gap: 12px;
+  }
+
+  .avatar-wrap {
+    width: 62px;
+    height: 62px;
+  }
+
+  .profile-name {
+    font-size: 18px;
+  }
+
+  .hero-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .heatmap-row {
+    grid-template-columns: 22px repeat(12, 1fr);
+    gap: 2px;
+  }
+
+  .heatmap-cell {
+    height: 19px;
+    font-size: 8.5px;
+  }
 }
